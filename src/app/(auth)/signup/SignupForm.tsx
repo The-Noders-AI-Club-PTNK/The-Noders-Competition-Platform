@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { signUp } from './actions';
-import { validatePassword } from '@/lib/utils/validation';
+import { isValidEmail, validatePassword } from '@/lib/utils/validation';
 import { AuthField, PasswordField } from '@/components/auth/AuthFields';
 import { AuthNotice } from '@/components/auth/AuthCard';
 import { buttonClasses } from '@/components/ui/Button';
@@ -17,7 +17,11 @@ export default function SignupForm() {
     e.preventDefault();
     setError('');
     const fd = new FormData(e.currentTarget);
+    const fullName = String(fd.get('fullName') ?? '').trim();
+    const email = String(fd.get('email') ?? '').trim();
     const password = String(fd.get('password') ?? '');
+    if (fullName.length < 2) return setError('Please enter your full name.');
+    if (!isValidEmail(email)) return setError('Please use a valid email address.');
     const check = validatePassword(password);
     if (!check.valid) return setError(check.errors.join('. '));
     if (password !== fd.get('confirmPassword')) return setError('The two passwords don’t match.');
@@ -36,7 +40,17 @@ export default function SignupForm() {
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       {error && <AuthNotice tone="error">{error}</AuthNotice>}
       <AuthField label="Full name" name="fullName" autoComplete="name" required minLength={2} hint="Shown on leaderboards. Use your real name." autoFocus />
-      <AuthField label="Email" name="email" type="email" autoComplete="email" required hint="Team invitations are sent to this address." />
+      <AuthField
+        label="Email"
+        name="email"
+        type="email"
+        autoComplete="email"
+        required
+        hint="Team invitations are sent to this address."
+        onChange={() => {
+          if (error) setError('');
+        }}
+      />
       <PasswordField label="Password" name="password" autoComplete="new-password" required minLength={6} hint="At least 6 characters." />
       <PasswordField label="Confirm password" name="confirmPassword" autoComplete="new-password" required minLength={6} />
       <button type="submit" disabled={busy} className={buttonClasses({ variant: 'primary', size: 'lg', className: 'mt-1 w-full' })}>
