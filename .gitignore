@@ -28,3 +28,8 @@ autopilot-learn
 *.njsproj
 *.sln
 *.sw?
+
+# env file
+.env.*
+!.env.local.example
+

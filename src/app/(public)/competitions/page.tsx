@@ -6,7 +6,7 @@ import { getCompetitionSummaries, getPodium, splitTitle, type CompetitionSummary
 import { getNextDeadline } from '@/lib/utils/competition';
 import { PHASE_UI } from '@/lib/ui/phase';
 import { vnRange, shortCountdown } from '@/lib/ui/dates';
-import { metricShortName, metricArrow } from '@/lib/constants';
+import { CONTACT_INFO, metricShortName, metricArrow } from '@/lib/constants';
 import { cn } from '@/lib/utils/cn';
 import Archive, { type ArchiveItem } from './Archive';
 import { plainText } from '@/lib/ui/text';
@@ -78,7 +78,7 @@ export default async function CompetitionsPage() {
               <p className="text-[15px] text-text-secondary">New contests are announced on The Noders Facebook page. Practice problems remain open.</p>
             </div>
             <div className="flex shrink-0 flex-wrap gap-x-6 gap-y-2 text-[15px] font-semibold">
-              <a href="https://facebook.com/thenodersptnk" target="_blank" rel="noopener noreferrer" className="text-text-primary hover:underline">
+              <a href={CONTACT_INFO.facebook} target="_blank" rel="noopener noreferrer" className="text-text-primary hover:underline">
                 Get notified ↗
               </a>
               <Link href="/practice" className="text-violet hover:underline">

@@ -8,7 +8,7 @@ import { getPracticeSummaries, type PracticeSummary } from '@/lib/data/practice'
 import { getNextDeadline } from '@/lib/utils/competition';
 import { PHASE_UI, DOMAIN_UI, prettyTag } from '@/lib/ui/phase';
 import { vnDay, shortCountdown } from '@/lib/ui/dates';
-import { metricShortName, metricArrow } from '@/lib/constants';
+import { CONTACT_INFO, metricShortName, metricArrow } from '@/lib/constants';
 import { metricDecimals } from '@/lib/leaderboard';
 import { cn } from '@/lib/utils/cn';
 import { plainText } from '@/lib/ui/text';
@@ -116,7 +116,7 @@ export default async function HomePage() {
                 <div className="flex flex-col gap-1.5 rounded-2xl bg-violet-bg p-6">
                   <span className="text-[13px] font-semibold text-violet">Next contest</span>
                   <span className="text-xl font-bold leading-tight">Announced on Facebook first</span>
-                  <a href="https://facebook.com/thenodersptnk" target="_blank" rel="noopener noreferrer" className="text-sm text-violet-muted hover:text-white">
+                  <a href={CONTACT_INFO.facebook} target="_blank" rel="noopener noreferrer" className="text-sm text-violet-muted hover:text-white">
                     Follow The Noders ↗
                   </a>
                 </div>

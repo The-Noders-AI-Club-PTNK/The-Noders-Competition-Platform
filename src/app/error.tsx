@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import Link from 'next/link';
 import { buttonClasses } from '@/components/ui/Button';
+import { CONTACT_INFO } from '@/lib/constants';
 
 export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
@@ -16,8 +17,8 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
         <h1 className="h-page max-w-[760px] text-balance">Something went wrong</h1>
         <p className="mt-4 max-w-[560px] text-base text-navy-text sm:text-lg">
           Please try again. If the problem persists, contact{' '}
-          <a href="mailto:phuckhangtdn@gmail.com" className="band-link underline">
-            phuckhangtdn@gmail.com
+          <a href={`mailto:${CONTACT_INFO.email}`} className="band-link underline">
+            {CONTACT_INFO.email}
           </a>
           {error.digest ? ' with the code below.' : '.'}
         </p>

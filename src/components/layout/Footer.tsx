@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { CONTACT_INFO, PRODUCTION_DOMAINS } from '@/lib/constants';
 
 const COLUMNS: { title: string; links: { label: string; href: string; external?: boolean; dot?: string }[] }[] = [
   {
@@ -18,7 +19,7 @@ const COLUMNS: { title: string; links: { label: string; href: string; external?:
     links: [
       { label: 'How it works', href: '/guide' },
       { label: 'Verify certificate', href: '/verify' },
-      { label: 'Contact', href: 'mailto:phuckhangtdn@gmail.com', external: true },
+      { label: 'Contact', href: `mailto:${CONTACT_INFO.email}`, external: true },
     ],
   },
 ];
@@ -35,11 +36,14 @@ export default function Footer() {
             <p className="max-w-[360px] text-[15px] text-navy-text">
               The competition platform of The Noders, a student-led tech community at High School for the Gifted VNUHCM (PTNK).
             </p>
-            <a href="https://thenodersptnk.com" target="_blank" rel="noopener noreferrer" className="band-link w-fit text-[15px] font-semibold">
-              thenodersptnk.com ↗
+            <a href={PRODUCTION_DOMAINS.mainSite} target="_blank" rel="noopener noreferrer" className="band-link w-fit text-[15px] font-semibold">
+              {PRODUCTION_DOMAINS.mainSiteLabel} ↗
             </a>
-            <a href="https://facebook.com/thenodersptnk" target="_blank" rel="noopener noreferrer" className="band-link w-fit text-[15px] font-semibold">
-              facebook.com/thenodersptnk ↗
+            <a href={CONTACT_INFO.facebook} target="_blank" rel="noopener noreferrer" className="band-link w-fit text-[15px] font-semibold">
+              {CONTACT_INFO.facebookLabel} ↗
+            </a>
+            <a href={`mailto:${CONTACT_INFO.email}`} className="band-link w-fit text-[15px] font-semibold">
+              {CONTACT_INFO.email}
             </a>
           </div>
           {COLUMNS.map((col) => (

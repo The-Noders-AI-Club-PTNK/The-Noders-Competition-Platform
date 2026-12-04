@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { PageBand } from '@/components/ui/PageBand';
+import { CONTACT_INFO } from '@/lib/constants';
 
 export interface LegalSection {
   title: string;
@@ -50,7 +51,7 @@ export function LegalPage({ title, updated, sections, other }: { title: string; 
 }
 
 export const CONTACT = (
-  <a href="mailto:phuckhangtdn@gmail.com" className="link">
-    phuckhangtdn@gmail.com
+  <a href={`mailto:${CONTACT_INFO.email}`} className="link">
+    {CONTACT_INFO.email}
   </a>
 );

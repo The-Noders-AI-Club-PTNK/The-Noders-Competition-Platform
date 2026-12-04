@@ -5,6 +5,23 @@
 export const APP_NAME = 'AI Competition Platform';
 export const APP_DESCRIPTION = 'Compete in AI challenges and test your skills';
 
+export const PRODUCTION_DOMAINS = {
+  mainSite: 'https://www.thenodersptnk.com/',
+  mainSiteHost: 'www.thenodersptnk.com',
+  mainSiteLabel: 'thenodersptnk.com',
+  competitionPlatform: 'https://the-noders-competition-platform.vercel.app/',
+  competitionPlatformHost: 'the-noders-competition-platform.vercel.app',
+} as const;
+
+export const CONTACT_INFO = {
+  email: 'thenodersptnk@gmail.com',
+  facebook: 'https://www.facebook.com/thenoders.aiclubptnk',
+  facebookLabel: 'facebook.com/thenoders.aiclubptnk',
+} as const;
+
+export const SITE_URL =
+  process.env.NEXT_PUBLIC_SITE_URL || PRODUCTION_DOMAINS.competitionPlatform.replace(/\/$/, '');
+
 // Competition phases
 export const COMPETITION_PHASES = {
   UPCOMING: 'upcoming',

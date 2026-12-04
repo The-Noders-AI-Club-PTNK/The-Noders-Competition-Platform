@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { AuthCard } from '@/components/auth/AuthCard';
 import { buttonClasses } from '@/components/ui/Button';
+import { CONTACT_INFO } from '@/lib/constants';
 
 export const metadata = { title: 'Check your email – The Noders Platform' };
 
@@ -23,7 +24,7 @@ export default function VerifyEmailPage({ searchParams }: { searchParams: { emai
       strip={
         <>
           <span>The link works for 24 hours.</span>
-          <a href="mailto:phuckhangtdn@gmail.com" className="hover:text-white">
+          <a href={`mailto:${CONTACT_INFO.email}`} className="hover:text-white">
             Need help? Email us
           </a>
         </>

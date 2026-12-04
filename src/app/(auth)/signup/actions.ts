@@ -1,6 +1,7 @@
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
+import { SITE_URL } from '@/lib/constants';
 
 export async function signUp(formData: FormData) {
   const email = formData.get('email') as string;
@@ -17,7 +18,7 @@ export async function signUp(formData: FormData) {
     email,
     password,
     options: {
-      emailRedirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/callback`,
+      emailRedirectTo: `${SITE_URL}/auth/callback`,
       data: {
         full_name: fullName,
       },

@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { ChevronDown, Menu } from 'lucide-react';
 import { logoutUser } from '@/app/actions/auth';
 import { Avatar } from '@/components/ui/Avatar';
+import { PRODUCTION_DOMAINS } from '@/lib/constants';
 import { cn } from '@/lib/utils/cn';
 import MobileMenu from './MobileMenu';
 
@@ -30,10 +31,13 @@ interface HeaderProps {
 export interface NavItem {
   href: string;
   label: string;
+  shortLabel?: string;
   badge?: number;
+  external?: boolean;
 }
 
-export function isActivePath(pathname: string, href: string) {
+export function isActivePath(pathname: string, href: string, external?: boolean) {
+  if (external) return false;
   if (href === '/') return pathname === '/';
   return pathname === href || pathname.startsWith(href + '/');
 }
@@ -76,6 +80,7 @@ export default function Header({ user, invitations, adminPending, pending = fals
         { href: '/competitions', label: 'Competitions' },
         { href: '/practice', label: 'Practice' },
         ...(user ? [{ href: '/teams', label: 'Teams' }] : []),
+        { href: PRODUCTION_DOMAINS.mainSite, label: 'The Noders PTNK', shortLabel: 'The Noders', external: true },
       ];
 
   const displayName = user?.full_name || user?.email?.split('@')[0] || 'You';
@@ -94,22 +99,31 @@ export default function Header({ user, invitations, adminPending, pending = fals
           </Link>
 
           {/* Desktop nav */}
-          <nav aria-label={inAdmin ? 'Admin' : 'Main'} className="hidden flex-1 items-center gap-7 text-[15px] font-medium lg:flex">
+          <nav aria-label={inAdmin ? 'Admin' : 'Main'} className="hidden flex-1 items-center gap-5 text-[15px] font-medium lg:flex xl:gap-7">
             {nav.map((item) => {
-              const active = isActivePath(pathname, item.href);
+              const active = isActivePath(pathname, item.href, item.external);
               return (
                 <Link
                   key={item.href}
                   href={item.href}
+                  {...(item.external ? { target: '_blank', rel: 'noopener noreferrer', title: item.label } : {})}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'inline-flex min-h-[44px] items-center gap-2 underline-offset-[10px] decoration-2',
+                    'inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap underline-offset-[10px] decoration-2',
                     active
                       ? cn('text-white underline', inAdmin ? 'decoration-amber' : 'decoration-blue')
                       : 'text-text-tertiary hover:text-text-primary'
                   )}
                 >
-                  {item.label}
+                  {item.shortLabel ? (
+                    <>
+                      <span className="xl:hidden">{item.shortLabel}</span>
+                      <span className="hidden xl:inline">{item.label}</span>
+                    </>
+                  ) : (
+                    item.label
+                  )}
+                  {item.external && ' ↗'}
                   {!!item.badge && (
                     <span className="rounded-full bg-violet px-1.5 text-[11px] font-bold leading-[18px] text-violet-ink no-underline">
                       {item.badge}
@@ -189,8 +203,8 @@ export default function Header({ user, invitations, adminPending, pending = fals
                         {inAdmin ? 'Back to my dashboard' : 'Admin panel'}
                       </MenuLink>
                     )}
-                    <MenuLink href="https://thenodersptnk.com" external>
-                      thenodersptnk.com ↗
+                    <MenuLink href={PRODUCTION_DOMAINS.mainSite} external>
+                      {PRODUCTION_DOMAINS.mainSiteLabel} ↗
                     </MenuLink>
                     <button
                       role="menuitem"

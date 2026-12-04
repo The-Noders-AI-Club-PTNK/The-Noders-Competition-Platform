@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { SITE_URL } from '@/lib/constants';
 
 /**
  * Email template configuration for Supabase
@@ -107,14 +108,12 @@ Make sure your email provider is configured:
  * Helper to generate verification page URL
  */
 export function getVerificationPageUrl(email: string): string {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
-  return `${baseUrl}/verify-email?email=${encodeURIComponent(email)}`;
+  return `${SITE_URL}/verify-email?email=${encodeURIComponent(email)}`;
 }
 
 /**
  * Helper to get auth callback URL
  */
 export function getAuthCallbackUrl(): string {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
-  return `${baseUrl}/auth/callback`;
+  return `${SITE_URL}/auth/callback`;
 }

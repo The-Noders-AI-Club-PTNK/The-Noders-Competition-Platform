@@ -1,6 +1,7 @@
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
+import { SITE_URL } from '@/lib/constants';
 
 export async function resetPassword(formData: FormData) {
   const email = formData.get('email') as string;
@@ -12,7 +13,7 @@ export async function resetPassword(formData: FormData) {
   const supabase = await createClient();
 
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/reset-password`,
+    redirectTo: `${SITE_URL}/auth/reset-password`,
   });
 
   if (error) {

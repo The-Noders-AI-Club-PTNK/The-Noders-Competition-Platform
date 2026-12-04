@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { X } from 'lucide-react';
 import { Avatar } from '@/components/ui/Avatar';
+import { PRODUCTION_DOMAINS } from '@/lib/constants';
 import { cn } from '@/lib/utils/cn';
 import { isActivePath, type HeaderUser, type NavItem } from './Header';
 
@@ -59,13 +60,14 @@ export default function MobileMenu({ isOpen, onClose, user, nav, inAdmin, invita
         <nav aria-label={inAdmin ? 'Admin' : 'Main'} className="flex flex-col gap-2">
           {nav.map((item, i) => {
             const tone = TONE[item.href];
-            const active = isActivePath(pathname, item.href);
+            const active = isActivePath(pathname, item.href, item.external);
             const badge = item.href === '/teams' && invitations > 0 ? `${invitations} invitation${invitations > 1 ? 's' : ''}` : item.badge ? `${item.badge} pending` : null;
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 onClick={onClose}
+                {...(item.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
                 aria-current={active ? 'page' : undefined}
                 style={{ animationDelay: `${60 + i * 50}ms` }}
                 className={cn(
@@ -74,7 +76,10 @@ export default function MobileMenu({ isOpen, onClose, user, nav, inAdmin, invita
                   active && 'ring-1 ring-inset ring-white/20'
                 )}
               >
-                {item.label}
+                <span>
+                  {item.label}
+                  {item.external && ' ↗'}
+                </span>
                 {badge && <span className={cn('text-[13px] font-semibold', tone ? tone.text : 'text-violet')}>{badge}</span>}
               </Link>
             );
@@ -98,13 +103,13 @@ export default function MobileMenu({ isOpen, onClose, user, nav, inAdmin, invita
               </SheetLink>
             )}
             <SheetLink href="/verify" onClick={onClose}>Verify certificate</SheetLink>
-            <SheetLink href="https://thenodersptnk.com" external onClick={onClose}>thenodersptnk.com ↗</SheetLink>
+            <SheetLink href={PRODUCTION_DOMAINS.mainSite} external onClick={onClose}>{PRODUCTION_DOMAINS.mainSiteLabel} ↗</SheetLink>
           </div>
         ) : (
           <div className="rounded-2xl bg-bg-surface p-2">
             <SheetLink href="/verify" onClick={onClose}>Verify certificate</SheetLink>
             <SheetLink href="/guide" onClick={onClose}>How it works</SheetLink>
-            <SheetLink href="https://thenodersptnk.com" external onClick={onClose}>thenodersptnk.com ↗</SheetLink>
+            <SheetLink href={PRODUCTION_DOMAINS.mainSite} external onClick={onClose}>{PRODUCTION_DOMAINS.mainSiteLabel} ↗</SheetLink>
           </div>
         )}
 

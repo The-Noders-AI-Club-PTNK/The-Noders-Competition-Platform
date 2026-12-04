@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { PageBand } from '@/components/ui/PageBand';
 import { buttonClasses } from '@/components/ui/Button';
 import VerifyForm from '../VerifyForm';
+import { CONTACT_INFO } from '@/lib/constants';
 import { vnDate } from '@/lib/ui/dates';
 
 interface Props {
@@ -37,8 +38,8 @@ export default async function VerifyResultPage({ params }: Props) {
             </div>
             <aside className="w-full rounded-[20px] bg-bg-surface p-6 text-[15px] text-text-secondary lg:w-[340px] lg:shrink-0">
               Still not found? The certificate may not have been issued through this platform. Contact the organisers at{' '}
-              <a href="mailto:phuckhangtdn@gmail.com" className="link break-all">
-                phuckhangtdn@gmail.com
+              <a href={`mailto:${CONTACT_INFO.email}`} className="link break-all">
+                {CONTACT_INFO.email}
               </a>
               .
             </aside>
