@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { resetPassword } from './actions';
 import { AuthCard, AuthNotice } from '@/components/auth/AuthCard';
 import { AuthField } from '@/components/auth/AuthFields';
+import { ResendActionButton } from '@/components/auth/ResendActionButton';
 import { buttonClasses } from '@/components/ui/Button';
 
 export default function ResetPasswordPage() {
@@ -21,6 +22,12 @@ export default function ResetPasswordPage() {
     setBusy(false);
     if (res?.error) return setError(res.error);
     setSentTo(String(fd.get('email') ?? ''));
+  }
+
+  async function handleResend() {
+    const fd = new FormData();
+    fd.set('email', sentTo);
+    return resetPassword(fd);
   }
 
   const strip = (
@@ -44,8 +51,16 @@ export default function ResetPasswordPage() {
         }
         strip={strip}
       >
-        <p className="text-[15px] text-text-secondary">Open the link on this device to set a new password. If it does not arrive within a few minutes, check your spam folder.</p>
-        <button type="button" onClick={() => setSentTo('')} className={buttonClasses({ variant: 'outline', className: 'mt-5 w-full' })}>
+        <p className="text-[15px] text-text-secondary">
+          Open the latest reset email to set a new password. If it does not arrive within a few minutes, check your spam folder.
+        </p>
+        <ResendActionButton
+          idleLabel="Resend reset link"
+          sentFallback="A new password reset link has been sent."
+          onResend={handleResend}
+          className="mt-4"
+        />
+        <button type="button" onClick={() => setSentTo('')} className={buttonClasses({ variant: 'outline', className: 'mt-3 w-full' })}>
           Use a different email
         </button>
       </AuthCard>

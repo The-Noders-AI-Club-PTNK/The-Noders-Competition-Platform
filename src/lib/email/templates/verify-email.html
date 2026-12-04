@@ -1,230 +1,244 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Verify Email - The Noders Competition Platform</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-            background-color: #0F172A;
-            color: #E2E8F0;
-            line-height: 1.6;
-        }
-        .container {
-            max-width: 600px;
-            margin: 0 auto;
-            background-color: #1E293B;
-        }
-        .header {
-            background: linear-gradient(135deg, #2563EB 0%, #06B6D4 100%);
-            padding: 40px 30px;
-            text-align: center;
-        }
-        .logo {
-            font-size: 24px;
-            font-weight: 800;
-            color: #FFFFFF;
-            margin-bottom: 10px;
-        }
-        .header-subtitle {
-            color: rgba(255, 255, 255, 0.9);
-            font-size: 14px;
-        }
-        .content {
-            padding: 40px 30px;
-        }
-        .greeting {
-            font-size: 20px;
-            font-weight: 700;
-            color: #F1F5F9;
-            margin-bottom: 20px;
-        }
-        .message {
-            color: #CBD5E1;
-            margin-bottom: 30px;
-            font-size: 15px;
-        }
-        .button-container {
-            text-align: center;
-            margin: 40px 0;
-        }
-        .verify-button {
-            display: inline-block;
-            background: linear-gradient(135deg, #2563EB 0%, #06B6D4 100%);
-            color: #FFFFFF;
-            text-decoration: none;
-            padding: 16px 40px;
-            border-radius: 12px;
-            font-weight: 600;
-            font-size: 16px;
-            box-shadow: 0 4px 6px rgba(37, 99, 235, 0.3);
-            transition: all 0.3s ease;
-        }
-        .verify-button:hover {
-            box-shadow: 0 6px 12px rgba(37, 99, 235, 0.4);
-            transform: translateY(-2px);
-        }
-        .alternative-link {
-            margin-top: 30px;
-            padding: 20px;
-            background-color: #334155;
-            border-radius: 8px;
-            border-left: 4px solid #2563EB;
-        }
-        .alternative-link-title {
-            font-weight: 600;
-            color: #F1F5F9;
-            margin-bottom: 10px;
-            font-size: 14px;
-        }
-        .link-text {
-            color: #06B6D4;
-            word-break: break-all;
-            font-size: 13px;
-            text-decoration: none;
-        }
-        .info-box {
-            background-color: #334155;
-            padding: 20px;
-            border-radius: 8px;
-            margin: 30px 0;
-        }
-        .info-box-title {
-            font-weight: 600;
-            color: #F1F5F9;
-            margin-bottom: 10px;
-            font-size: 14px;
-        }
-        .info-box-text {
-            color: #94A3B8;
-            font-size: 13px;
-        }
-        .footer {
-            background-color: #0F172A;
-            padding: 30px;
-            text-align: center;
-            border-top: 1px solid #334155;
-        }
-        .footer-text {
-            color: #64748B;
-            font-size: 13px;
-            margin-bottom: 15px;
-        }
-        .footer-links {
-            margin-top: 15px;
-        }
-        .footer-link {
-            color: #06B6D4;
-            text-decoration: none;
-            margin: 0 10px;
-            font-size: 13px;
-        }
-        .footer-link:hover {
-            text-decoration: underline;
-        }
-        .divider {
-            height: 1px;
-            background: linear-gradient(90deg, transparent, #334155, transparent);
-            margin: 30px 0;
-        }
-        .icon {
-            display: inline-block;
-            width: 60px;
-            height: 60px;
-            background: rgba(255, 255, 255, 0.1);
-            border-radius: 50%;
-            margin-bottom: 20px;
-            line-height: 60px;
-            font-size: 30px;
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="supported-color-schemes" content="dark" />
+  <title>Confirm your email – The Noders Competition Platform</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Shrikhand&display=swap"
+    rel="stylesheet" />
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Shrikhand&display=swap');
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #0D0F14;
+      color: #EEF0F4;
+      font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    a {
+      color: #8DB1FF;
+    }
+
+    @media only screen and (max-width: 600px) {
+      .shell-pad {
+        padding: 20px 12px 32px !important;
+      }
+
+      .band-pad {
+        padding: 24px 22px !important;
+      }
+
+      .body-pad {
+        padding: 24px 22px 28px !important;
+      }
+
+      .hero-title {
+        font-size: 24px !important;
+      }
+    }
+  </style>
 </head>
-<body>
-    <div class="container">
-        <!-- Header -->
-        <div class="header">
-            <div class="logo">The Noders Competition Platform</div>
-            <div class="header-subtitle">AI & Machine Learning Competition Platform</div>
-        </div>
 
-        <!-- Content -->
-        <div class="content">
-            <div class="greeting">Welcome to The Noders! 🎉</div>
+<body
+  style="margin:0;padding:0;background-color:#0D0F14;color:#EEF0F4;font-family:'Be Vietnam Pro',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;">
+  <!-- Preheader -->
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">
+    Confirm your email address to activate your account on The Noders Competition Platform.
+  </div>
 
-            <div class="message">
-                Thank you for registering an account at The Noders Competition Platform.
-                To complete the registration process and start participating in exciting AI/ML competitions,
-                please verify your email address by clicking the button below.
-            </div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#0D0F14;">
+    <tr>
+      <td align="center" class="shell-pad" style="padding:36px 20px 48px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
 
-            <!-- Verify Button -->
-            <div class="button-container">
-                <a href="{{VERIFICATION_URL}}" class="verify-button">
-                    Verify Email
-                </a>
-            </div>
+          <!-- Top Wordmark (mirrors Header.tsx) -->
+          <tr>
+            <td style="padding:0 4px 18px;">
+              <span
+                style="font-family:'Shrikhand',Georgia,serif;font-size:21px;line-height:1;color:#EEF0F4;font-weight:400;">The
+                Noders</span>
+              <span
+                style="font-family:'Be Vietnam Pro',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;font-size:13px;font-weight:600;color:#8DB1FF;padding-left:8px;">Platform</span>
+            </td>
+          </tr>
 
-            <!-- Alternative Link -->
-            <div class="alternative-link">
-                <div class="alternative-link-title">If the button doesn't work, please copy and paste this link into your browser:</div>
-                <a href="{{VERIFICATION_URL}}" class="link-text">{{VERIFICATION_URL}}</a>
-            </div>
+          <!-- Main Card (mirrors AuthCard.tsx) -->
+          <tr>
+            <td style="background-color:#15181F;border:1px solid #23272F;border-radius:20px;overflow:hidden;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
 
-            <div class="divider"></div>
+                <!-- Solid Navy Hero Band (flat #1F3A6B, no gradient) -->
+                <tr>
+                  <td class="band-pad" style="background-color:#1F3A6B;padding:30px 32px 26px;">
+                    <p style="margin:0 0 10px;font-size:14px;font-weight:500;color:#DCE5FF;letter-spacing:0.01em;">
+                      Account · Registration
+                    </p>
+                    <h1 class="hero-title"
+                      style="margin:0;font-size:28px;font-weight:700;line-height:1.15;letter-spacing:-0.025em;color:#FFFFFF;">
+                      Confirm your email
+                    </h1>
+                    <p style="margin:10px 0 0;font-size:15px;line-height:1.55;color:#DCE5FF;">
+                      One click activates your account so you can join contests, form teams, and submit predictions.
+                    </p>
+                  </td>
+                </tr>
 
-            <!-- Info Box -->
-            <div class="info-box">
-                <div class="info-box-title">⏰ Important Note:</div>
-                <div class="info-box-text">
-                    This verification link will expire after <strong style="color: #F1F5F9;">24 hours</strong>.
-                    If you don't complete this request, your account will not be activated.
-                </div>
-            </div>
+                <!-- Card Body -->
+                <tr>
+                  <td class="body-pad" style="background-color:#15181F;padding:28px 32px 32px;">
 
-            <div class="info-box">
-                <div class="info-box-title">🔒 Security:</div>
-                <div class="info-box-text">
-                    If you didn't register for this account, please ignore this email.
-                    No one can access your account without confirmation from this email.
-                </div>
-            </div>
+                    <!-- Primary CTA Button (mirrors buttonClasses primary) -->
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                      <tr>
+                        <td align="left" style="padding:0 0 24px;">
+                          <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                            <tr>
+                              <td align="center" bgcolor="#EEF0F4" style="background-color:#EEF0F4;border-radius:10px;">
+                                <a href="{{ if .RedirectTo }}{{ .RedirectTo }}{{ else }}{{ .SiteURL }}/auth/callback{{ end }}?token_hash={{ .TokenHash }}&amp;type=signup"
+                                  style="display:inline-block;padding:14px 26px;font-family:'Be Vietnam Pro',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;font-size:15px;font-weight:600;line-height:1;color:#0D0F14;text-decoration:none;border-radius:10px;">
+                                  Verify email address &rarr;
+                                </a>
+                              </td>
+                            </tr>
+                          </table>
+                        </td>
+                      </tr>
+                    </table>
 
-            <div class="divider"></div>
+                    <!-- Numbered Steps (mirrors /verify-email and homepage phase tiles) -->
+                    <p style="margin:0 0 10px;font-size:13px;font-weight:600;color:#AAB0BC;">
+                      What happens next
+                    </p>
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                      <tr>
+                        <td style="background-color:#1A1D24;border-radius:12px;padding:13px 16px;">
+                          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                            <tr>
+                              <td width="34" valign="top"
+                                style="font-family:'JetBrains Mono',ui-monospace,Consolas,monospace;font-size:13px;font-weight:500;color:#B79CF0;padding-top:2px;">
+                                01</td>
+                              <td style="font-size:14px;line-height:1.5;color:#EEF0F4;">
+                                <strong style="font-weight:600;">Confirm your address.</strong>
+                                <span style="color:#C9CED8;"> The link signs you straight into your dashboard.</span>
+                              </td>
+                            </tr>
+                          </table>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td height="8" style="font-size:8px;line-height:8px;">&nbsp;</td>
+                      </tr>
+                      <tr>
+                        <td style="background-color:#1A1D24;border-radius:12px;padding:13px 16px;">
+                          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                            <tr>
+                              <td width="34" valign="top"
+                                style="font-family:'JetBrains Mono',ui-monospace,Consolas,monospace;font-size:13px;font-weight:500;color:#8DB1FF;padding-top:2px;">
+                                02</td>
+                              <td style="font-size:14px;line-height:1.5;color:#EEF0F4;">
+                                <strong style="font-weight:600;">Enter a contest or join a team.</strong>
+                                <span style="color:#C9CED8;"> Upload a CSV of predictions and see your score in
+                                  seconds.</span>
+                              </td>
+                            </tr>
+                          </table>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td height="8" style="font-size:8px;line-height:8px;">&nbsp;</td>
+                      </tr>
+                      <tr>
+                        <td style="background-color:#1A1D24;border-radius:12px;padding:13px 16px;">
+                          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                            <tr>
+                              <td width="34" valign="top"
+                                style="font-family:'JetBrains Mono',ui-monospace,Consolas,monospace;font-size:13px;font-weight:500;color:#6CC5A8;padding-top:2px;">
+                                03</td>
+                              <td style="font-size:14px;line-height:1.5;color:#EEF0F4;">
+                                <strong style="font-weight:600;">Practise year-round.</strong>
+                                <span style="color:#C9CED8;"> Open ML problems stay available even between
+                                  competitions.</span>
+                              </td>
+                            </tr>
+                          </table>
+                        </td>
+                      </tr>
+                    </table>
 
-            <div class="message">
-                After verifying your email, you'll be able to:
-            </div>
-            <div class="info-box">
-                <div class="info-box-text">
-                    ✓ Join AI & Machine Learning competitions<br>
-                    ✓ Submit entries and receive instant feedback<br>
-                    ✓ View leaderboards and compete with the community<br>
-                    ✓ Join teams and collaborate with other members<br>
-                    ✓ Track your progress and analyze your results
-                </div>
-            </div>
-        </div>
+                    <!-- Security / Expiry Notice (teal-bg tile) -->
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+                      style="margin-top:20px;">
+                      <tr>
+                        <td
+                          style="background-color:#12261F;border:1px solid #2C6B56;border-radius:12px;padding:14px 16px;">
+                          <p style="margin:0;font-size:13px;line-height:1.55;color:#A8DCC7;">
+                            <strong style="color:#EEF0F4;">Expires in 1 hour.</strong> This link works once and only
+                            activates your account if you click it. If you didn&rsquo;t sign up, you can safely ignore
+                            this email.
+                          </p>
+                        </td>
+                      </tr>
+                    </table>
 
-        <!-- Footer -->
-        <div class="footer">
-            <div class="footer-text">
-                This email was sent from The Noders Competition Platform<br>
-                If you have any questions, please contact us.
-            </div>
-            <div class="footer-links">
-                <a href="https://www.thenodersptnk.com/" class="footer-link">Website</a>
-                <a href="mailto:thenodersptnk@gmail.com" class="footer-link">Email</a>
-            </div>
-            <div style="margin-top: 20px; color: #475569; font-size: 12px;">
-                © 2025 The Noders PTNK. All rights reserved.
-            </div>
-        </div>
-    </div>
+                    <!-- Fallback Link -->
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+                      style="margin-top:20px;">
+                      <tr>
+                        <td
+                          style="background-color:#1A1D24;border:1px solid #23272F;border-radius:12px;padding:14px 16px;">
+                          <p style="margin:0 0 6px;font-size:12px;font-weight:600;color:#AAB0BC;">
+                            Button not working? Copy and paste this link:
+                          </p>
+                          <p
+                            style="margin:0;font-family:'JetBrains Mono',ui-monospace,Consolas,monospace;font-size:12px;line-height:1.5;word-break:break-all;">
+                            <a href="{{ if .RedirectTo }}{{ .RedirectTo }}{{ else }}{{ .SiteURL }}/auth/callback{{ end }}?token_hash={{ .TokenHash }}&amp;type=signup"
+                              style="color:#8DB1FF;text-decoration:none;">
+                              {{ if .RedirectTo }}{{ .RedirectTo }}{{ else }}{{ .SiteURL }}/auth/callback{{ end
+                              }}?token_hash={{ .TokenHash }}&amp;type=signup
+                            </a>
+                          </p>
+                        </td>
+                      </tr>
+                    </table>
+
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="padding:22px 8px 0;">
+              <p style="margin:0 0 8px;font-size:13px;line-height:1.55;color:#878D99;">
+                The Noders Competition Platform &middot; High School for the Gifted VNUHCM (PTNK)
+              </p>
+              <p style="margin:0;font-size:13px;line-height:1.6;">
+                <a href="https://the-noders-competition-platform.vercel.app/"
+                  style="color:#8DB1FF;text-decoration:none;">Platform</a>
+                <span style="color:#6B7180;">&nbsp;&middot;&nbsp;</span>
+                <a href="https://www.thenodersptnk.com/"
+                  style="color:#AAB0BC;text-decoration:none;">thenodersptnk.com</a>
+                <span style="color:#6B7180;">&nbsp;&middot;&nbsp;</span>
+                <a href="mailto:thenodersptnk@gmail.com"
+                  style="color:#AAB0BC;text-decoration:none;">thenodersptnk@gmail.com</a>
+              </p>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
 </body>
+
 </html>

@@ -5,17 +5,12 @@ import { SITE_URL } from '@/lib/constants';
 /**
  * Email template configuration for Supabase
  *
- * To use these templates with Supabase:
- * 1. Go to Supabase Dashboard > Authentication > Email Templates
- * 2. Select the template you want to customize (Confirm signup, Magic Link, etc.)
- * 3. Copy the HTML from the template files in src/lib/email/templates/
- * 4. Paste into the Supabase template editor
- * 5. Replace placeholders:
- *    - {{VERIFICATION_URL}} → {{ .ConfirmationURL }}
- *    - {{RESET_PASSWORD_URL}} → {{ .ConfirmationURL }}
- *    - {{REQUEST_TIME}} → {{ .Timestamp }}
- *    - {{REQUEST_IP}} → Use Supabase variables if available
- *    - {{USER_AGENT}} → Use Supabase variables if available
+ * The HTML files in src/lib/email/templates/ use Supabase's
+ * {{ .TokenHash }} + {{ .RedirectTo }} Go template variables (handled by
+ * /auth/callback -> /auth/confirm via supabase.auth.verifyOtp) so initial,
+ * resent, and cross-browser verification & recovery links work reliably.
+ * Paste them directly into:
+ * Supabase Dashboard > Authentication > Email Templates
  */
 
 export const EMAIL_TEMPLATES = {
@@ -55,44 +50,49 @@ export function replaceEmailPlaceholders(
 }
 
 /**
- * Configuration guide for Supabase Email Templates
+ * Configuration guide for Supabase Email Templates & Custom SMTP (Gmail)
  */
 export const SUPABASE_EMAIL_SETUP_GUIDE = `
-# Supabase Email Templates Setup Guide
+# Supabase Email & Gmail SMTP Setup Guide
 
 ## 1. Verify Email Template (Confirm signup)
 
 1. Go to: Supabase Dashboard > Authentication > Email Templates > Confirm signup
-2. Replace the HTML with content from: src/lib/email/templates/verify-email.html
-3. Update placeholders:
-   - {{VERIFICATION_URL}} → {{ .ConfirmationURL }}
-   - {{SITE_URL}} → {{ .SiteURL }}
+2. Paste the HTML from: src/lib/email/templates/verify-email.html
+   (Uses {{ .TokenHash }} + {{ .RedirectTo }} with type=signup)
 
 ## 2. Reset Password Template
 
 1. Go to: Supabase Dashboard > Authentication > Email Templates > Reset Password
-2. Replace the HTML with content from: src/lib/email/templates/reset-password.html
-3. Update placeholders:
-   - {{RESET_PASSWORD_URL}} → {{ .ConfirmationURL }}
-   - {{REQUEST_TIME}} → {{ .Timestamp }}
-   - {{REQUEST_IP}} → (May need custom implementation)
-   - {{USER_AGENT}} → (May need custom implementation)
+2. Paste the HTML from: src/lib/email/templates/reset-password.html
+   (Uses {{ .TokenHash }} + {{ .RedirectTo }} with type=recovery&next=/auth/reset-password)
 
 ## 3. Email Redirect Configuration
 
-Set the redirect URL in Supabase:
+Set the redirect URLs in Supabase:
 1. Go to: Authentication > URL Configuration
-2. Set Site URL: ${process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'}
+2. Set Site URL: ${SITE_URL}
 3. Add Redirect URLs:
-   - ${process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'}/auth/callback
-   - ${process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'}/verify-email
+   - ${SITE_URL}/auth/callback
+   - ${SITE_URL}/auth/confirm
+   - ${SITE_URL}/auth/reset-password
+   - http://localhost:3000/auth/callback
+   - http://localhost:3000/auth/confirm
+   - http://localhost:3000/auth/reset-password
 
-## 4. Email Provider Setup
+## 4. Custom SMTP Setup (Google Gmail SMTP)
 
-Make sure your email provider is configured:
-1. Go to: Authentication > Providers > Email
-2. Enable email provider
-3. Configure SMTP settings (or use Supabase's default)
+To bypass Supabase's 2 emails/hour Free-plan limit:
+1. Enable 2-Step Verification on your Gmail sender account and create a 16-character App Password.
+2. Go to: Supabase Dashboard > Authentication > SMTP Settings (or Project Settings > Authentication)
+3. Enable Custom SMTP:
+   - Sender email: must match the authenticated Gmail address (e.g. thenodersptnk@gmail.com)
+   - Sender name: The Noders Competition Platform
+   - Host: smtp.gmail.com
+   - Port: 465 (SSL/TLS) or 587 (STARTTLS)
+   - Username: your Gmail address
+   - Password: your Google App Password
+4. Adjust Authentication > Rate Limits (e.g. 30-60 emails/hour) while staying within Gmail's 500/day limit.
 
 ## Available Supabase Variables
 
@@ -101,7 +101,6 @@ Make sure your email provider is configured:
 - {{ .TokenHash }} - Hashed token
 - {{ .SiteURL }} - Your site URL
 - {{ .Email }} - User's email address
-- {{ .Timestamp }} - Timestamp of the request
 `;
 
 /**

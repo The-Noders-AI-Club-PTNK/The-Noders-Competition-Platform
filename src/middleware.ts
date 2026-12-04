@@ -63,15 +63,27 @@ export async function middleware(request: NextRequest) {
     return redirectResponse;
   }
 
-  // Handle email verification code in URL (redirect from email)
+  // Handle email verification code / token_hash in URL (redirect from email)
+  const isAuthVerifyRoute =
+    request.nextUrl.pathname.startsWith('/auth/callback') ||
+    request.nextUrl.pathname.startsWith('/auth/confirm');
   const code = request.nextUrl.searchParams.get('code');
-  if (code && !request.nextUrl.pathname.startsWith('/auth/callback')) {
-    // Redirect to auth callback with code
-    const callbackUrl = new URL('/auth/callback', request.url);
-    callbackUrl.searchParams.set('code', code);
-    // Keep where the link pointed (e.g. /auth/reset-password) so the callback lands there.
-    if (request.nextUrl.pathname !== '/') callbackUrl.searchParams.set('next', request.nextUrl.pathname);
-    return redirectWithCookies(callbackUrl);
+  const tokenHash = request.nextUrl.searchParams.get('token_hash');
+  const otpType = request.nextUrl.searchParams.get('type');
+
+  if (!isAuthVerifyRoute && (code || (tokenHash && otpType))) {
+    const confirmUrl = new URL('/auth/confirm', request.url);
+    if (code) confirmUrl.searchParams.set('code', code);
+    if (tokenHash) confirmUrl.searchParams.set('token_hash', tokenHash);
+    if (otpType) confirmUrl.searchParams.set('type', otpType);
+    // Keep where the link pointed (e.g. /auth/reset-password) so the handler lands there.
+    const explicitNext = request.nextUrl.searchParams.get('next');
+    if (explicitNext) {
+      confirmUrl.searchParams.set('next', explicitNext);
+    } else if (request.nextUrl.pathname !== '/') {
+      confirmUrl.searchParams.set('next', request.nextUrl.pathname);
+    }
+    return redirectWithCookies(confirmUrl);
   }
 
   // Refresh session if expired

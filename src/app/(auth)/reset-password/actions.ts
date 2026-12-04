@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server';
 import { SITE_URL } from '@/lib/constants';
+import { mapAuthEmailError } from '@/lib/email/errors';
 
 export async function resetPassword(formData: FormData) {
   const email = formData.get('email') as string;
@@ -13,11 +14,11 @@ export async function resetPassword(formData: FormData) {
   const supabase = await createClient();
 
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: `${SITE_URL}/auth/reset-password`,
+    redirectTo: `${SITE_URL}/auth/callback`,
   });
 
   if (error) {
-    return { error: error.message };
+    return { error: mapAuthEmailError(error) };
   }
 
   // Always return success (security best practice - don't reveal if email exists)

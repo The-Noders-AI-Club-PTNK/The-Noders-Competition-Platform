@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { AuthCard } from '@/components/auth/AuthCard';
 import { buttonClasses } from '@/components/ui/Button';
 import { CONTACT_INFO } from '@/lib/constants';
+import { VerifyResendButton } from './VerifyResendButton';
 
 export const metadata = { title: 'Check your email – The Noders Platform' };
 
@@ -23,7 +24,7 @@ export default function VerifyEmailPage({ searchParams }: { searchParams: { emai
       }
       strip={
         <>
-          <span>The link works for 24 hours.</span>
+          <span>The link works for 1 hour.</span>
           <a href={`mailto:${CONTACT_INFO.email}`} className="hover:text-white">
             Need help? Email us
           </a>
@@ -38,6 +39,7 @@ export default function VerifyEmailPage({ searchParams }: { searchParams: { emai
           </li>
         ))}
       </ol>
+      {email && <VerifyResendButton email={email} />}
       <div className="mt-5 flex flex-col gap-2.5 sm:flex-row">
         <Link href="/login" className={buttonClasses({ variant: 'primary', className: 'w-full sm:flex-1' })}>
           Go to sign in
