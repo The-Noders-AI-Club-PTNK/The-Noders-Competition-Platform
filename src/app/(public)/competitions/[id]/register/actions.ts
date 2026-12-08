@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { ACTIVE_REGISTRATION_STATUSES } from '@/lib/constants';
 import { CONTEST_TAG } from '@/lib/data/competitions';
+import { getCompetitionPhase } from '@/lib/utils/competition';
 
 export async function registerForCompetition(
   competitionId: string,
@@ -20,16 +21,22 @@ export async function registerForCompetition(
     return { error: 'Not authenticated' };
   }
 
-  // Check if competition exists
+  // Check if competition exists and is not ended
   const { data: competition, error: compError } = (await supabase
     .from('competitions')
-    .select('id, participation_type, min_team_size, max_team_size')
+    .select(
+      'id, participation_type, min_team_size, max_team_size, registration_start, registration_end, public_test_start, public_test_end, private_test_start, private_test_end'
+    )
     .eq('id', competitionId)
     .is('deleted_at', null)
     .single()) as { data: any; error: any };
 
   if (compError || !competition) {
     return { error: 'Competition not found' };
+  }
+
+  if (getCompetitionPhase(competition) === 'ended') {
+    return { error: 'Registration is closed because this competition has ended.' };
   }
 
   // Validate registration type matches competition type

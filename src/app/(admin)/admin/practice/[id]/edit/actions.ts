@@ -68,7 +68,7 @@ export async function updatePracticeProblem(id: string, formData: FormData) {
 
   // Upload new answer key if provided
   if (newAnswerKey && newAnswerKey.size > 0) {
-    if (!newAnswerKey.name.endsWith('.csv')) return { error: 'Answer key must be a CSV file' };
+    if (!newAnswerKey.name.toLowerCase().endsWith('.csv')) return { error: 'Answer key must be a CSV file' };
 
     const filePath = `practice/${id}.csv`;
     const { error: uploadError } = await supabase.storage

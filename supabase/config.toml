@@ -1,0 +1,2 @@
+[functions.validate-csv]
+verify_jwt = false

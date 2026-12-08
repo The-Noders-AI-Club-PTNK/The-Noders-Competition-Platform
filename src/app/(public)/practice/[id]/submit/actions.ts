@@ -3,6 +3,7 @@
 import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 import { vnDayStart } from '@/lib/ui/dates';
+import { invokeCsvScoring } from '@/lib/submissions/invokeScoring';
 
 const db = (client: any) => client as any;
 
@@ -32,7 +33,7 @@ export async function submitPracticeSolution(problemId: string, formData: FormDa
     .select('id', { count: 'exact', head: true })
     .eq('problem_id', problemId)
     .eq('user_id', user.id)
-    .eq('validation_status', 'valid')
+    .in('validation_status', ['valid', 'pending'])
     .gte('submitted_at', todayStart.toISOString());
 
   if ((dailyCount ?? 0) >= problem.daily_submission_limit) {
@@ -46,7 +47,7 @@ export async function submitPracticeSolution(problemId: string, formData: FormDa
       .select('id', { count: 'exact', head: true })
       .eq('problem_id', problemId)
       .eq('user_id', user.id)
-      .eq('validation_status', 'valid');
+      .in('validation_status', ['valid', 'pending']);
 
     if ((totalCount ?? 0) >= problem.total_submission_limit) {
       return { error: `Total submission limit of ${problem.total_submission_limit} reached` };
@@ -56,7 +57,7 @@ export async function submitPracticeSolution(problemId: string, formData: FormDa
   // Validate file
   const file = formData.get('file') as File;
   if (!file) return { error: 'No file provided' };
-  if (!file.name.endsWith('.csv')) return { error: 'Only CSV files are allowed' };
+  if (!file.name.toLowerCase().endsWith('.csv')) return { error: 'Only CSV files are allowed' };
 
   const maxSize = problem.max_file_size_mb * 1024 * 1024;
   if (file.size > maxSize) return { error: `File size exceeds ${problem.max_file_size_mb}MB limit` };
@@ -95,12 +96,15 @@ export async function submitPracticeSolution(problemId: string, formData: FormDa
   }
 
   // Invoke validate-csv Edge Function with submissionType: 'practice'
-  try {
-    await supabase.functions.invoke('validate-csv', {
-      body: { submissionId: submission.id, submissionType: 'practice' },
-    });
-  } catch (err) {
-    console.error('Failed to invoke validation function:', err);
+  const scoring = await invokeCsvScoring(adminClient, {
+    table: 'practice_submissions',
+    submissionId: submission.id,
+    submissionType: 'practice',
+    filePath: uploadData.path,
+  });
+
+  if (!scoring.ok) {
+    return { error: scoring.error };
   }
 
   revalidatePath(`/practice/${problemId}`);

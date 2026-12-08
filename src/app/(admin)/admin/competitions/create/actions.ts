@@ -74,7 +74,7 @@ export async function createCompetition(formData: FormData) {
     return { error: 'Public test answer key is required' };
   }
 
-  if (!publicAnswerKey.name.endsWith('.csv')) {
+  if (!publicAnswerKey.name.toLowerCase().endsWith('.csv')) {
     return { error: 'Public answer key must be a CSV file' };
   }
 
@@ -82,7 +82,7 @@ export async function createCompetition(formData: FormData) {
     if (!privateAnswerKey || privateAnswerKey.size === 0) {
       return { error: 'Private test answer key is required for 4-phase competitions' };
     }
-    if (!privateAnswerKey.name.endsWith('.csv')) {
+    if (!privateAnswerKey.name.toLowerCase().endsWith('.csv')) {
       return { error: 'Private answer key must be a CSV file' };
     }
   }

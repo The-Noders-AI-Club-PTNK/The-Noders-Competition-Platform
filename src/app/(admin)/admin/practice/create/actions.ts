@@ -43,7 +43,7 @@ export async function createPracticeProblem(formData: FormData) {
   if (!answerKey || answerKey.size === 0) {
     return { error: 'Answer key CSV is required' };
   }
-  if (!answerKey.name.endsWith('.csv')) {
+  if (!answerKey.name.toLowerCase().endsWith('.csv')) {
     return { error: 'Answer key must be a CSV file' };
   }
 

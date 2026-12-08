@@ -80,7 +80,13 @@ export default async function PracticeProblemPage({ params }: Props) {
     score: r.score as number,
   }));
   const mine = (mineRaw ?? []) as any[];
-  const myEntry = user ? board.find((b) => b.userId === user.id) : undefined;
+  const currentSummary = others.find((p) => p.id === id);
+  const myEntry = user
+    ? board.find((b) => b.userId === user.id) ??
+      (currentSummary && currentSummary.yourBest !== null && currentSummary.yourRank !== null
+        ? { rank: currentSummary.yourRank, userId: user.id, name: 'You', score: currentSummary.yourBest }
+        : undefined)
+    : undefined;
   const dailyLimit = problem.daily_submission_limit ?? 15;
   const leftToday = Math.max(0, dailyLimit - (todayCount ?? 0));
   const c = counts as { participant_count: number; valid_submission_count: number } | null;

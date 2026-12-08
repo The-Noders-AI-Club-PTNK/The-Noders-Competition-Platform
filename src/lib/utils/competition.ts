@@ -14,11 +14,12 @@ export function getCompetitionPhase(
     | 'public_test_end'
     | 'private_test_start'
     | 'private_test_end'
-  >,
+  > & { public_test_start?: string | null },
   now: Date = new Date(),
 ): CompetitionPhase {
   const regStart = new Date(competition.registration_start);
   const regEnd = new Date(competition.registration_end);
+  const publicStart = competition.public_test_start ? new Date(competition.public_test_start) : regEnd;
   const publicEnd = new Date(competition.public_test_end);
   const privateStart = competition.private_test_start
     ? new Date(competition.private_test_start)
@@ -29,7 +30,7 @@ export function getCompetitionPhase(
 
   if (now < regStart) return 'upcoming';
   if (now < regEnd) return 'registration';
-  if (now < publicEnd) return 'public_test';
+  if (now >= publicStart && now < publicEnd) return 'public_test';
   if (privateStart && privateEnd && now >= privateStart && now < privateEnd) return 'private_test';
   return 'ended';
 }

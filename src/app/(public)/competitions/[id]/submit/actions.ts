@@ -1,9 +1,10 @@
 'use server';
 
-import { createClient } from '@/lib/supabase/server';
+import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 import { getCompetitionPhase } from '@/lib/utils/competition';
 import { vnDayStart } from '@/lib/ui/dates';
+import { invokeCsvScoring } from '@/lib/submissions/invokeScoring';
 
 export async function submitSolution(
   competitionId: string,
@@ -25,7 +26,7 @@ export async function submitSolution(
   const { data: competition, error: compError } = (await supabase
     .from('competitions')
     .select(
-      'id, participation_type, registration_start, registration_end, public_test_end, private_test_start, private_test_end, daily_submission_limit, total_submission_limit, max_file_size_mb'
+      'id, participation_type, registration_start, registration_end, public_test_start, public_test_end, private_test_start, private_test_end, daily_submission_limit, total_submission_limit, max_file_size_mb'
     )
     .eq('id', competitionId)
     .is('deleted_at', null)
@@ -133,7 +134,7 @@ export async function submitSolution(
   }
 
   // Validate file type
-  if (!file.name.endsWith('.csv')) {
+  if (!file.name.toLowerCase().endsWith('.csv')) {
     return { error: 'Only CSV files are allowed' };
   }
 
@@ -185,7 +186,6 @@ export async function submitSolution(
   };
 
   // Use admin client to bypass RLS - we've validated everything at application level
-  const { createAdminClient } = await import('@/lib/supabase/server');
   const adminClient = createAdminClient();
 
   const { data: submission, error: submissionError } = (await adminClient
@@ -201,16 +201,16 @@ export async function submitSolution(
     return { error: `Submission failed: ${submissionError.message}` };
   }
 
-  // Call Edge Function to validate and score the submission asynchronously
-  // Note: This is a fire-and-forget call. The submission will be scored in the background.
-  try {
-    await supabase.functions.invoke('validate-csv', {
-      body: { submissionId: submission.id },
-    });
-  } catch (error) {
-    console.error('Failed to invoke validation function:', error);
-    // Don't fail the submission if Edge Function call fails
-    // The submission will remain in 'pending' status and can be retried
+  // Invoke validate-csv Edge Function and ensure failures do not silently leave the submission stuck
+  const scoring = await invokeCsvScoring(adminClient, {
+    table: 'submissions',
+    submissionId: submission.id,
+    submissionType: 'competition',
+    filePath: uploadData.path,
+  });
+
+  if (!scoring.ok) {
+    return { error: scoring.error };
   }
 
   revalidatePath(`/competitions/${competitionId}`);

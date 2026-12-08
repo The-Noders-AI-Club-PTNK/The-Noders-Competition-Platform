@@ -5,71 +5,171 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 console.log('CSV Validation Function Started')
 
-serve(async (req) => {
-  try {
-    // Parse request — submissionType distinguishes competition vs practice submissions
-    const { submissionId, submissionType = 'competition' } = await req.json()
+interface CsvRow {
+  id: string
+  value: string
+}
 
-    // Create Supabase client
+interface ParsedCsv {
+  headers: string[]
+  rows: CsvRow[]
+  badColumnRow: number | null
+}
+
+function resolveSecretKey(): { primary: string; allSecrets: Set<string> } {
+  const allSecrets = new Set<string>()
+  const legacyServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  if (legacyServiceKey) allSecrets.add(legacyServiceKey)
+
+  let preferred = ''
+  const secretKeysRaw = Deno.env.get('SUPABASE_SECRET_KEYS')
+  if (secretKeysRaw) {
+    try {
+      const parsed = JSON.parse(secretKeysRaw) as Record<string, string>
+      for (const val of Object.values(parsed)) {
+        if (typeof val === 'string' && val.trim()) allSecrets.add(val.trim())
+      }
+      if (typeof parsed.default === 'string' && parsed.default.trim()) {
+        preferred = parsed.default.trim()
+      } else {
+        const first = Object.values(parsed).find((v) => typeof v === 'string' && v.trim().length > 0)
+        if (first) preferred = first.trim()
+      }
+    } catch {
+      // Ignore malformed JSON and fall back to SUPABASE_SERVICE_ROLE_KEY
+    }
+  }
+
+  const primary = preferred || legacyServiceKey || ''
+  return { primary, allSecrets }
+}
+
+function jsonResponse(body: unknown, status: number) {
+  return new Response(JSON.stringify(body), {
+    headers: { 'Content-Type': 'application/json' },
+    status,
+  })
+}
+
+serve(async (req) => {
+  if (req.method !== 'POST') {
+    return jsonResponse({ success: false, error: 'Method not allowed' }, 405)
+  }
+
+  try {
+    const body = await req.json()
+    const submissionId = typeof body?.submissionId === 'string' ? body.submissionId.trim() : ''
+    const submissionType = body?.submissionType === 'practice' ? 'practice' : 'competition'
+    const force = body?.force === true
+
+    if (!submissionId) {
+      return jsonResponse({ success: false, error: 'Missing submissionId' }, 400)
+    }
+
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!
-    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
-    const supabase = createClient(supabaseUrl, supabaseServiceKey)
+    const { primary: supabaseServiceKey, allSecrets } = resolveSecretKey()
+    if (!supabaseUrl || !supabaseServiceKey) {
+      throw new Error('Missing Supabase environment configuration')
+    }
+
+    const supabase = createClient(supabaseUrl, supabaseServiceKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    })
+
+    // Authorize caller (either internal service/secret key or authenticated owner/team-member/admin)
+    const apiKeyHeader = req.headers.get('apikey')?.trim() ?? ''
+    const authHeader = req.headers.get('authorization')?.trim() ?? ''
+    const bearerToken = authHeader.toLowerCase().startsWith('bearer ')
+      ? authHeader.slice(7).trim()
+      : ''
+
+    const isServiceCaller =
+      (apiKeyHeader !== '' && allSecrets.has(apiKeyHeader)) ||
+      (bearerToken !== '' && allSecrets.has(bearerToken))
+
+    let callerUserId: string | null = null
+    let callerIsAdmin = false
+
+    if (!isServiceCaller) {
+      if (!bearerToken) {
+        return jsonResponse({ success: false, error: 'Unauthorized' }, 401)
+      }
+      const { data: authData, error: authError } = await supabase.auth.getUser(bearerToken)
+      if (authError || !authData?.user) {
+        return jsonResponse({ success: false, error: 'Unauthorized' }, 401)
+      }
+      callerUserId = authData.user.id
+      const { data: profile } = await supabase
+        .from('users')
+        .select('role')
+        .eq('id', callerUserId)
+        .maybeSingle()
+      callerIsAdmin = profile?.role === 'admin'
+    }
 
     // -----------------------------------------------------------------------
     // Branch: Practice submission
     // -----------------------------------------------------------------------
     if (submissionType === 'practice') {
-      // Get practice submission + problem
       const { data: submission, error: submissionError } = await supabase
         .from('practice_submissions')
         .select(`*, problem:practice_problems(*)`)
         .eq('id', submissionId)
         .single()
 
-      if (submissionError) {
-        throw new Error(`Failed to fetch practice submission: ${submissionError.message}`)
+      if (submissionError || !submission) {
+        throw new Error(`Failed to fetch practice submission: ${submissionError?.message ?? 'Not found'}`)
       }
 
-      // Download submission file
+      if (!isServiceCaller && !callerIsAdmin && submission.user_id !== callerUserId) {
+        return jsonResponse({ success: false, error: 'Forbidden' }, 403)
+      }
+
+      if (submission.validation_status !== 'pending' && !(force && (isServiceCaller || callerIsAdmin))) {
+        return jsonResponse(
+          {
+            success: submission.validation_status === 'valid',
+            score: submission.score,
+            alreadyProcessed: true,
+          },
+          200
+        )
+      }
+
       const { data: submissionFile, error: fileError } = await supabase.storage
         .from('submissions')
         .download(submission.file_path)
 
-      if (fileError) {
-        throw new Error(`Failed to download submission: ${fileError.message}`)
+      if (fileError || !submissionFile) {
+        throw new Error(`Failed to download submission: ${fileError?.message ?? 'Empty file'}`)
       }
 
-      // Get answer key for this practice problem
       const { data: answerKey, error: answerKeyError } = await supabase
         .from('practice_test_datasets')
         .select('file_path')
         .eq('problem_id', submission.problem_id)
         .single()
 
-      if (answerKeyError) {
-        throw new Error(`Practice answer key not found: ${answerKeyError.message}`)
+      if (answerKeyError || !answerKey) {
+        throw new Error(`Practice answer key not found: ${answerKeyError?.message ?? 'Missing'}`)
       }
 
-      // Download answer key
       const { data: answerFile, error: answerFileError } = await supabase.storage
         .from('answer-keys')
         .download(answerKey.file_path)
 
-      if (answerFileError) {
-        throw new Error(`Failed to download answer key: ${answerFileError.message}`)
+      if (answerFileError || !answerFile) {
+        throw new Error(`Failed to download answer key: ${answerFileError?.message ?? 'Empty file'}`)
       }
 
-      // Parse CSV files
-      const submissionText = await submissionFile.text()
-      const answerText = await answerFile.text()
-      const submissionRows = parseCSV(submissionText)
-      const answerRows = parseCSV(answerText)
+      const scoringMetric = submission.problem?.scoring_metric || 'f1_score'
+      const parsedSubmission = parseCSV(await submissionFile.text())
+      const parsedAnswer = parseCSV(await answerFile.text())
 
-      // Validate
-      const validation = validateCSV(submissionRows, answerRows)
+      const validation = validateCSV(parsedSubmission, parsedAnswer, scoringMetric)
 
       if (!validation.valid) {
-        await supabase
+        const { error: updateErr } = await supabase
           .from('practice_submissions')
           .update({
             validation_status: 'invalid',
@@ -78,59 +178,83 @@ serve(async (req) => {
           })
           .eq('id', submissionId)
 
-        return new Response(
-          JSON.stringify({ success: false, errors: validation.errors }),
-          { headers: { 'Content-Type': 'application/json' }, status: 400 }
-        )
+        if (updateErr) {
+          throw new Error(`Failed to update invalid practice submission: ${updateErr.message}`)
+        }
+
+        return jsonResponse({ success: false, errors: validation.errors }, 400)
       }
 
-      // Calculate score
-      const scoringMetric = submission.problem.scoring_metric || 'f1_score'
-      const score = calculateScore(submissionRows, answerRows, scoringMetric)
+      const score = calculateScore(parsedSubmission.rows, parsedAnswer.rows, scoringMetric)
+      if (!Number.isFinite(score)) {
+        throw new Error('Calculated score is not finite')
+      }
 
-      await supabase
+      const { error: updateErr } = await supabase
         .from('practice_submissions')
         .update({
           validation_status: 'valid',
-          score: score,
+          validation_errors: null,
+          score,
           processed_at: new Date().toISOString(),
         })
         .eq('id', submissionId)
 
-      return new Response(
-        JSON.stringify({ success: true, score: score }),
-        { headers: { 'Content-Type': 'application/json' }, status: 200 }
-      )
+      if (updateErr) {
+        throw new Error(`Failed to save practice score: ${updateErr.message}`)
+      }
+
+      return jsonResponse({ success: true, score }, 200)
     }
 
     // -----------------------------------------------------------------------
-    // Branch: Competition submission (original flow)
+    // Branch: Competition submission
     // -----------------------------------------------------------------------
-
-    // Get submission details
     const { data: submission, error: submissionError } = await supabase
       .from('submissions')
-      .select(`
-        *,
-        competition:competitions(*)
-      `)
+      .select(`*, competition:competitions(*)`)
       .eq('id', submissionId)
       .single()
 
-    if (submissionError) {
-      throw new Error(`Failed to fetch submission: ${submissionError.message}`)
+    if (submissionError || !submission) {
+      throw new Error(`Failed to fetch submission: ${submissionError?.message ?? 'Not found'}`)
     }
 
-    // Download submission file
+    if (!isServiceCaller && !callerIsAdmin) {
+      let authorized = submission.user_id === callerUserId || submission.submitted_by === callerUserId
+      if (!authorized && submission.team_id && callerUserId) {
+        const { data: membership } = await supabase
+          .from('team_members')
+          .select('id')
+          .eq('team_id', submission.team_id)
+          .eq('user_id', callerUserId)
+          .maybeSingle()
+        authorized = !!membership
+      }
+      if (!authorized) {
+        return jsonResponse({ success: false, error: 'Forbidden' }, 403)
+      }
+    }
+
+    if (submission.validation_status !== 'pending' && !(force && (isServiceCaller || callerIsAdmin))) {
+      return jsonResponse(
+        {
+          success: submission.validation_status === 'valid',
+          score: submission.score,
+          alreadyProcessed: true,
+        },
+        200
+      )
+    }
+
     const { data: submissionFile, error: fileError } = await supabase.storage
       .from('submissions')
       .download(submission.file_path)
 
-    if (fileError) {
-      throw new Error(`Failed to download submission: ${fileError.message}`)
+    if (fileError || !submissionFile) {
+      throw new Error(`Failed to download submission: ${fileError?.message ?? 'Empty file'}`)
     }
 
-    // Get answer key for this phase
     const { data: answerKey, error: answerKeyError } = await supabase
       .from('test_datasets')
       .select('file_path')
@@ -138,32 +262,26 @@ serve(async (req) => {
       .eq('phase', submission.phase)
       .single()
 
-    if (answerKeyError) {
-      throw new Error(`Answer key not found: ${answerKeyError.message}`)
+    if (answerKeyError || !answerKey) {
+      throw new Error(`Answer key not found: ${answerKeyError?.message ?? 'Missing'}`)
     }
 
-    // Download answer key
     const { data: answerFile, error: answerFileError } = await supabase.storage
       .from('answer-keys')
       .download(answerKey.file_path)
 
-    if (answerFileError) {
-      throw new Error(`Failed to download answer key: ${answerFileError.message}`)
+    if (answerFileError || !answerFile) {
+      throw new Error(`Failed to download answer key: ${answerFileError?.message ?? 'Empty file'}`)
     }
 
-    // Parse CSV files
-    const submissionText = await submissionFile.text()
-    const answerText = await answerFile.text()
+    const scoringMetric = submission.competition?.scoring_metric || 'f1_score'
+    const parsedSubmission = parseCSV(await submissionFile.text())
+    const parsedAnswer = parseCSV(await answerFile.text())
 
-    const submissionRows = parseCSV(submissionText)
-    const answerRows = parseCSV(answerText)
-
-    // Validate CSV
-    const validation = validateCSV(submissionRows, answerRows)
+    const validation = validateCSV(parsedSubmission, parsedAnswer, scoringMetric)
 
     if (!validation.valid) {
-      // Update submission with validation errors
-      await supabase
+      const { error: updateErr } = await supabase
         .from('submissions')
         .update({
           validation_status: 'invalid',
@@ -172,82 +290,97 @@ serve(async (req) => {
         })
         .eq('id', submissionId)
 
-      return new Response(
-        JSON.stringify({
-          success: false,
-          errors: validation.errors,
-        }),
-        {
-          headers: { 'Content-Type': 'application/json' },
-          status: 400,
-        }
-      )
+      if (updateErr) {
+        throw new Error(`Failed to update invalid submission: ${updateErr.message}`)
+      }
+
+      return jsonResponse({ success: false, errors: validation.errors }, 400)
     }
 
-    // If valid, calculate score based on competition metric
-    const scoringMetric = submission.competition.scoring_metric || 'f1_score'
-    const score = calculateScore(submissionRows, answerRows, scoringMetric)
+    const score = calculateScore(parsedSubmission.rows, parsedAnswer.rows, scoringMetric)
+    if (!Number.isFinite(score)) {
+      throw new Error('Calculated score is not finite')
+    }
 
-    // Update submission
-    await supabase
+    const { error: updateErr } = await supabase
       .from('submissions')
       .update({
         validation_status: 'valid',
-        score: score,
+        validation_errors: null,
+        score,
         processed_at: new Date().toISOString(),
       })
       .eq('id', submissionId)
 
-    return new Response(
-      JSON.stringify({
-        success: true,
-        score: score,
-      }),
-      {
-        headers: { 'Content-Type': 'application/json' },
-        status: 200,
-      }
-    )
+    if (updateErr) {
+      throw new Error(`Failed to save submission score: ${updateErr.message}`)
+    }
+
+    return jsonResponse({ success: true, score }, 200)
   } catch (error) {
     console.error('Error:', error)
-    return new Response(
-      JSON.stringify({
-        success: false,
-        error: error.message,
-      }),
-      {
-        headers: { 'Content-Type': 'application/json' },
-        status: 500,
-      }
-    )
+    const message = error instanceof Error ? error.message : 'Unknown error'
+    return jsonResponse({ success: false, error: message }, 500)
   }
 })
 
-// Helper function to parse CSV
-function parseCSV(text: string): Array<{ id: string; value: string }> {
-  text = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n')
-  const lines = text.trim().split('\n')
-  const headers = lines[0].split(',').map((h) => h.trim())
+// RFC-4180-compatible line splitter for CSV rows (handles quoted fields and escaped quotes)
+function splitCsvLine(line: string): string[] {
+  const fields: string[] = []
+  let cur = ''
+  let inQuotes = false
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        cur += '"'
+        i++
+      } else {
+        inQuotes = !inQuotes
+      }
+    } else if (ch === ',' && !inQuotes) {
+      fields.push(cur.trim())
+      cur = ''
+    } else {
+      cur += ch
+    }
+  }
+  fields.push(cur.trim())
+  return fields
+}
 
-  const data: Array<{ id: string; value: string }> = []
+function parseCSV(rawText: string): ParsedCsv {
+  const text = rawText.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim()
+  if (!text) {
+    return { headers: [], rows: [], badColumnRow: null }
+  }
+
+  const lines = text.split('\n')
+  const headers = splitCsvLine(lines[0]).map((h) => h.trim())
+  const rows: CsvRow[] = []
+  let badColumnRow: number | null = null
 
   for (let i = 1; i < lines.length; i++) {
     const line = lines[i].trim()
     if (!line) continue
-    const values = line.split(',').map((v) => v.trim())
-    data.push({
-      id: values[0] ? values[0].trim() : '',
-      value: values[1] ? values[1].trim() : '',
+    const values = splitCsvLine(line)
+    if (values.length !== 2 && badColumnRow === null) {
+      badColumnRow = i + 1
+    }
+    rows.push({
+      id: values[0] ?? '',
+      value: values[1] ?? '',
     })
   }
 
-  return data
+  return { headers, rows, badColumnRow }
 }
 
 // Validate CSV submission
 function validateCSV(
-  submission: Array<{ id: string; value: string }>,
-  answer: Array<{ id: string; value: string }>
+  parsedSubmission: ParsedCsv,
+  parsedAnswer: ParsedCsv,
+  scoringMetric: string
 ): { valid: boolean; errors: string[] } {
   const MAX_ERRORS = 20
   const errors: string[] = []
@@ -259,6 +392,18 @@ function validateCSV(
       errors.push(msg)
     }
   }
+
+  const h = parsedSubmission.headers.map((x) => x.toLowerCase())
+  if (h.length !== 2 || h[0] !== 'id' || h[1] !== 'prediction') {
+    addError(`Invalid header: expected "id,prediction", got "${parsedSubmission.headers.join(',')}"`)
+  }
+
+  if (parsedSubmission.badColumnRow !== null) {
+    addError(`Row ${parsedSubmission.badColumnRow} does not have exactly 2 columns`)
+  }
+
+  const submission = parsedSubmission.rows
+  const answer = parsedAnswer.rows
 
   // Check row count
   if (submission.length !== answer.length) {
@@ -276,6 +421,13 @@ function validateCSV(
     }
   }
 
+  // Check for unexpected/extra IDs
+  for (const id of submissionIds) {
+    if (id && !answerIds.has(id)) {
+      addError(`Unexpected ID: ${id}`)
+    }
+  }
+
   // Check for duplicate IDs
   if (submissionIds.size !== submission.length) {
     addError('Duplicate IDs found')
@@ -286,6 +438,17 @@ function validateCSV(
     if (!row.id || !row.value) {
       addError('CSV contains empty values')
       break
+    }
+  }
+
+  // For regression metrics, ensure every prediction is a valid finite number
+  if (scoringMetric === 'mae' || scoringMetric === 'rmse') {
+    for (let i = 0; i < submission.length; i++) {
+      const v = submission[i].value
+      if (v !== '' && !Number.isFinite(Number(v))) {
+        addError(`Non-numeric prediction at row ${i + 2}: "${v}"`)
+        break
+      }
     }
   }
 
@@ -302,8 +465,8 @@ function validateCSV(
 
 // Main scoring function - routes to appropriate metric calculator
 function calculateScore(
-  submission: Array<{ id: string; value: string }>,
-  answer: Array<{ id: string; value: string }>,
+  submission: CsvRow[],
+  answer: CsvRow[],
   metric: string
 ): number {
   switch (metric) {
@@ -329,60 +492,53 @@ function calculateScore(
 // CLASSIFICATION METRICS
 // ============================================================================
 
-// Calculate Accuracy
-function calculateAccuracy(
-  submission: Array<{ id: string; value: string }>,
-  answer: Array<{ id: string; value: string }>
-): number {
+function buildConfusionStats(submission: CsvRow[], answer: CsvRow[]) {
   const answerMap = new Map(answer.map((row) => [row.id, row.value]))
   const submissionMap = new Map(submission.map((row) => [row.id, row.value]))
+  const stats = new Map<string, { tp: number; fp: number; fn: number }>()
+
+  const getStat = (label: string) => {
+    let s = stats.get(label)
+    if (!s) {
+      s = { tp: 0, fp: 0, fn: 0 }
+      stats.set(label, s)
+    }
+    return s
+  }
 
   let correct = 0
   let total = 0
 
   for (const [id, trueLabel] of answerMap) {
     const predLabel = submissionMap.get(id)
+    total++
     if (predLabel === trueLabel) {
       correct++
+      getStat(trueLabel).tp++
+    } else {
+      getStat(trueLabel).fn++
+      if (predLabel !== undefined) {
+        getStat(predLabel).fp++
+      }
     }
-    total++
   }
 
+  return { stats, correct, total }
+}
+
+// Calculate Accuracy
+function calculateAccuracy(submission: CsvRow[], answer: CsvRow[]): number {
+  const { correct, total } = buildConfusionStats(submission, answer)
   return total > 0 ? correct / total : 0
 }
 
 // Calculate Precision (Macro-averaged)
-function calculatePrecision(
-  submission: Array<{ id: string; value: string }>,
-  answer: Array<{ id: string; value: string }>
-): number {
-  const answerMap = new Map(answer.map((row) => [row.id, row.value]))
-  const submissionMap = new Map(submission.map((row) => [row.id, row.value]))
-
-  const allLabels = new Set([
-    ...answer.map((row) => row.value),
-    ...submission.map((row) => row.value),
-  ])
-
+function calculatePrecision(submission: CsvRow[], answer: CsvRow[]): number {
+  const { stats } = buildConfusionStats(submission, answer)
   let totalPrecision = 0
   let classCount = 0
 
-  for (const label of allLabels) {
-    let tp = 0
-    let fp = 0
-
-    for (const [id, trueLabel] of answerMap) {
-      const predLabel = submissionMap.get(id)
-
-      if (predLabel === label) {
-        if (trueLabel === label) {
-          tp++
-        } else {
-          fp++
-        }
-      }
-    }
-
+  for (const { tp, fp } of stats.values()) {
     if (tp + fp > 0) {
       totalPrecision += tp / (tp + fp)
       classCount++
@@ -393,37 +549,12 @@ function calculatePrecision(
 }
 
 // Calculate Recall (Macro-averaged)
-function calculateRecall(
-  submission: Array<{ id: string; value: string }>,
-  answer: Array<{ id: string; value: string }>
-): number {
-  const answerMap = new Map(answer.map((row) => [row.id, row.value]))
-  const submissionMap = new Map(submission.map((row) => [row.id, row.value]))
-
-  const allLabels = new Set([
-    ...answer.map((row) => row.value),
-    ...submission.map((row) => row.value),
-  ])
-
+function calculateRecall(submission: CsvRow[], answer: CsvRow[]): number {
+  const { stats } = buildConfusionStats(submission, answer)
   let totalRecall = 0
   let classCount = 0
 
-  for (const label of allLabels) {
-    let tp = 0
-    let fn = 0
-
-    for (const [id, trueLabel] of answerMap) {
-      const predLabel = submissionMap.get(id)
-
-      if (trueLabel === label) {
-        if (predLabel === label) {
-          tp++
-        } else {
-          fn++
-        }
-      }
-    }
-
+  for (const { tp, fn } of stats.values()) {
     if (tp + fn > 0) {
       totalRecall += tp / (tp + fn)
       classCount++
@@ -434,41 +565,15 @@ function calculateRecall(
 }
 
 // Calculate F1 Score (Macro-averaged)
-function calculateF1Score(
-  submission: Array<{ id: string; value: string }>,
-  answer: Array<{ id: string; value: string }>
-): number {
-  const answerMap = new Map(answer.map((row) => [row.id, row.value]))
-  const submissionMap = new Map(submission.map((row) => [row.id, row.value]))
-
-  const allLabels = new Set([
-    ...answer.map((row) => row.value),
-    ...submission.map((row) => row.value),
-  ])
-
+function calculateF1Score(submission: CsvRow[], answer: CsvRow[]): number {
+  const { stats } = buildConfusionStats(submission, answer)
   let totalF1 = 0
   let classCount = 0
 
-  for (const label of allLabels) {
-    let tp = 0
-    let fp = 0
-    let fn = 0
-
-    for (const [id, trueLabel] of answerMap) {
-      const predLabel = submissionMap.get(id)
-
-      if (trueLabel === label && predLabel === label) {
-        tp++
-      } else if (trueLabel !== label && predLabel === label) {
-        fp++
-      } else if (trueLabel === label && predLabel !== label) {
-        fn++
-      }
-    }
-
+  for (const { tp, fp, fn } of stats.values()) {
     if (tp + fp + fn > 0) {
-      const precision = tp / (tp + fp) || 0
-      const recall = tp / (tp + fn) || 0
+      const precision = tp + fp > 0 ? tp / (tp + fp) : 0
+      const recall = tp + fn > 0 ? tp / (tp + fn) : 0
       const f1 = precision + recall > 0 ? (2 * precision * recall) / (precision + recall) : 0
       totalF1 += f1
       classCount++
@@ -483,48 +588,40 @@ function calculateF1Score(
 // ============================================================================
 
 // Calculate MAE (Mean Absolute Error)
-function calculateMAE(
-  submission: Array<{ id: string; value: string }>,
-  answer: Array<{ id: string; value: string }>
-): number {
-  const answerMap = new Map(answer.map((row) => [row.id, parseFloat(row.value)]))
-  const submissionMap = new Map(submission.map((row) => [row.id, parseFloat(row.value)]))
+function calculateMAE(submission: CsvRow[], answer: CsvRow[]): number {
+  const answerMap = new Map(answer.map((row) => [row.id, Number(row.value)]))
+  const submissionMap = new Map(submission.map((row) => [row.id, Number(row.value)]))
 
   let totalError = 0
   let count = 0
 
   for (const [id, trueValue] of answerMap) {
     const predValue = submissionMap.get(id)
-
-    if (predValue !== undefined && !isNaN(predValue) && !isNaN(trueValue)) {
+    if (predValue !== undefined && Number.isFinite(predValue) && Number.isFinite(trueValue)) {
       totalError += Math.abs(trueValue - predValue)
       count++
     }
   }
 
-  return count > 0 ? totalError / count : 0
+  return count > 0 ? totalError / count : Number.NaN
 }
 
 // Calculate RMSE (Root Mean Squared Error)
-function calculateRMSE(
-  submission: Array<{ id: string; value: string }>,
-  answer: Array<{ id: string; value: string }>
-): number {
-  const answerMap = new Map(answer.map((row) => [row.id, parseFloat(row.value)]))
-  const submissionMap = new Map(submission.map((row) => [row.id, parseFloat(row.value)]))
+function calculateRMSE(submission: CsvRow[], answer: CsvRow[]): number {
+  const answerMap = new Map(answer.map((row) => [row.id, Number(row.value)]))
+  const submissionMap = new Map(submission.map((row) => [row.id, Number(row.value)]))
 
   let totalSquaredError = 0
   let count = 0
 
   for (const [id, trueValue] of answerMap) {
     const predValue = submissionMap.get(id)
-
-    if (predValue !== undefined && !isNaN(predValue) && !isNaN(trueValue)) {
+    if (predValue !== undefined && Number.isFinite(predValue) && Number.isFinite(trueValue)) {
       const error = trueValue - predValue
       totalSquaredError += error * error
       count++
     }
   }
 
-  return count > 0 ? Math.sqrt(totalSquaredError / count) : 0
+  return count > 0 ? Math.sqrt(totalSquaredError / count) : Number.NaN
 }

@@ -264,7 +264,7 @@ export default function CsvUploader({ maxMb, leftToday, blockedReason, tone, tab
             <Check className="h-4 w-4" strokeWidth={3} aria-hidden /> Valid · scored
           </span>
           <span className="font-mono text-[2.5rem] leading-none tracking-[-0.03em] sm:text-5xl">{result.score !== null ? result.score.toFixed(decimals) : '—'}</span>
-          <span className="text-[15px] text-teal-soft">{metricName}. If it beats your best, the leaderboard already shows it.</span>
+          <span className="text-[15px] text-teal-soft">{metricName}. If it beats your best, the leaderboard updates within a minute.</span>
           <span className="flex flex-wrap gap-2.5">
             <a href={boardHref} className="inline-flex min-h-[44px] items-center rounded-lg bg-teal px-5 font-semibold text-teal-ink">
               See the leaderboard

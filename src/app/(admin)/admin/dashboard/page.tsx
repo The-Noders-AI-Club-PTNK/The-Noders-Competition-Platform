@@ -4,6 +4,7 @@ import { PageBand, BandFacts } from '@/components/ui/PageBand';
 import { buttonClasses } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import RegistrationActions from './RegistrationActions';
+import RetrySubmissionButton from './RetrySubmissionButton';
 import { getCompetitionPhase, getNextDeadline } from '@/lib/utils/competition';
 import { splitTitle } from '@/lib/data/competitions';
 import { PHASE_UI } from '@/lib/ui/phase';
@@ -33,7 +34,8 @@ export default async function AdminDashboardPage() {
     { data: recent },
     { data: datasets },
     { data: certs },
-    { count: stuck },
+    { data: stuckComp },
+    { data: stuckPractice },
   ] = (await Promise.all([
     supabase.from('users').select('id', { count: 'exact', head: true }),
     supabase.from('submissions').select('id', { count: 'exact', head: true }),
@@ -54,7 +56,20 @@ export default async function AdminDashboardPage() {
       .limit(10),
     supabase.from('test_datasets').select('competition_id, phase'),
     supabase.from('certificates').select('competition_id'),
-    supabase.from('submissions').select('id', { count: 'exact', head: true }).eq('validation_status', 'pending').lt('submitted_at', stuckBefore),
+    supabase
+      .from('submissions')
+      .select('id, file_name, submitted_at, competition_id, submitter:users!submissions_submitted_by_fkey(full_name)')
+      .eq('validation_status', 'pending')
+      .lt('submitted_at', stuckBefore)
+      .order('submitted_at', { ascending: true })
+      .limit(20),
+    supabase
+      .from('practice_submissions')
+      .select('id, file_name, submitted_at, problem:practice_problems(title), user:users(full_name)')
+      .eq('validation_status', 'pending')
+      .lt('submitted_at', stuckBefore)
+      .order('submitted_at', { ascending: true })
+      .limit(20),
   ])) as any[];
 
   const compList = ((comps ?? []) as any[]).map((c) => ({ ...c, phase: getCompetitionPhase(c, now) }));
@@ -85,7 +100,26 @@ export default async function AdminDashboardPage() {
     if (c.phase === 'ended' && certCount(c.id) === 0 && now.getTime() - new Date(c.private_test_end ?? c.public_test_end).getTime() < 90 * 864e5)
       checks.push({ tone: 'violet', text: `${short} has ended. No certificates issued yet.`, href: '/admin/certificates/upload', cta: 'Issue' });
   });
-  if ((stuck ?? 0) > 0) checks.push({ tone: 'blue', text: `${stuck} submission${stuck === 1 ? ' has' : 's have'} been scoring for over 10 minutes. Check the validate-csv function.`, href: '#recent', cta: 'See' });
+  const stuckItems = [
+    ...((stuckComp ?? []) as any[]).map((s) => ({
+      id: s.id as string,
+      type: 'competition' as const,
+      label: compById.get(s.competition_id) ? splitTitle(compById.get(s.competition_id).title).code ?? compById.get(s.competition_id).title : 'Competition',
+      who: one(s.submitter)?.full_name ?? 'Unknown',
+      fileName: s.file_name as string,
+      submittedAt: s.submitted_at as string,
+    })),
+    ...((stuckPractice ?? []) as any[]).map((s) => ({
+      id: s.id as string,
+      type: 'practice' as const,
+      label: `Practice · ${one(s.problem)?.title ?? 'Problem'}`,
+      who: one(s.user)?.full_name ?? 'Unknown',
+      fileName: s.file_name as string,
+      submittedAt: s.submitted_at as string,
+    })),
+  ].sort((a, b) => a.submittedAt.localeCompare(b.submittedAt));
+
+  if (stuckItems.length > 0) checks.push({ tone: 'blue', text: `${stuckItems.length} submission${stuckItems.length === 1 ? ' has' : 's have'} been scoring for over 10 minutes. Check the validate-csv function.`, href: '#stuck', cta: 'See' });
 
   return (
     <>
@@ -221,6 +255,27 @@ export default async function AdminDashboardPage() {
             )}
           </aside>
         </div>
+
+        {stuckItems.length > 0 && (
+          <section id="stuck" aria-labelledby="stuck-h" className="scroll-mt-[100px]">
+            <h2 id="stuck-h" className="h-section mb-5">
+              Stuck scoring (&gt; 10 min)
+            </h2>
+            <ul className="overflow-hidden rounded-2xl bg-bg-surface">
+              {stuckItems.map((s) => (
+                <li key={`${s.type}-${s.id}`} className="flex flex-col gap-3 border-t border-border-default px-5 py-4 first:border-t-0 sm:flex-row sm:items-center sm:gap-6 sm:px-6">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{s.label}</span>
+                    <span className="block truncate text-sm text-text-muted">
+                      {s.who} · <span className="font-mono">{s.fileName}</span> · {timeAgo(s.submittedAt)}
+                    </span>
+                  </span>
+                  <RetrySubmissionButton submissionId={s.id} submissionType={s.type} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <section id="recent" aria-labelledby="recent-h" className="scroll-mt-[100px] pb-24">
           <h2 id="recent-h" className="h-section mb-5">
