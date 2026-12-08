@@ -4,6 +4,8 @@ import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 import { vnDayStart } from '@/lib/ui/dates';
 import { invokeCsvScoring } from '@/lib/submissions/invokeScoring';
+import { getPracticeExpectedHeaders } from '@/lib/data/answerHeaders';
+import { extractCsvHeadersFromText, headersMatchExpected, isTwoColCustomHeader } from '@/lib/submissions/csvHeaders';
 
 const db = (client: any) => client as any;
 
@@ -65,6 +67,15 @@ export async function submitPracticeSolution(problemId: string, formData: FormDa
   const fileContent = await file.text();
   const lines = fileContent.split('\n').filter((l: string) => l.trim());
   if (lines.length < 2) return { error: 'CSV must contain at least a header and one data row' };
+
+  const expectedHeaders = await getPracticeExpectedHeaders(problemId);
+  const subHeaders = extractCsvHeadersFromText(fileContent);
+  if (!headersMatchExpected(subHeaders, expectedHeaders)) {
+    const expectedLabel = isTwoColCustomHeader(expectedHeaders)
+      ? `"${expectedHeaders.join(',')}" (or "id,prediction")`
+      : `"${expectedHeaders.join(',')}"`;
+    return { error: `Invalid CSV header: expected ${expectedLabel}, got "${subHeaders.join(',')}"` };
+  }
 
   // Upload file to submissions bucket
   const fileName = `${user.id}/practice/${problemId}/${Date.now()}_${file.name}`;

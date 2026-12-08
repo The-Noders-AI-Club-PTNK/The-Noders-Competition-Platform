@@ -8,6 +8,7 @@ import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/Button';
 import { validationSummary } from '@/lib/ui/validation';
 import { cn } from '@/lib/utils/cn';
+import { DEFAULT_EXPECTED_HEADERS, headersMatchExpected, isTwoColCustomHeader } from '@/lib/submissions/csvHeaders';
 
 type Tone = 'blue' | 'amber' | 'violet' | 'teal';
 type Result = { error?: string; success?: boolean; submissionId?: string } | undefined;
@@ -23,6 +24,8 @@ interface Props {
   metricName: string;
   decimals: number;
   submit: (fd: FormData) => Promise<Result>;
+  /** Expected CSV column headers for this problem/contest (defaults to id,prediction). */
+  expectedHeaders?: string[];
   /** Where "See the leaderboard" goes after a score. */
   boardHref: string;
 }
@@ -43,38 +46,55 @@ const TONES: Record<Tone, { bg: string; strong: string; text: string; line: stri
 };
 
 /** Look at the file before it uses up a submission: header, duplicates, blanks, size. */
-async function preflight(file: File, maxMb: number): Promise<{ checks: Check[]; rows: number; preview: string[] }> {
+async function preflight(file: File, maxMb: number, expectedHeaders: readonly string[]): Promise<{ checks: Check[]; rows: number; preview: string[] }> {
   const checks: Check[] = [];
   const tooBig = file.size > maxMb * 1024 * 1024;
   checks.push({ ok: file.name.toLowerCase().endsWith('.csv'), label: 'The file is a .csv' });
   checks.push({ ok: !tooBig, label: `${formatSize(file.size)}, ${tooBig ? 'over' : 'under'} the ${maxMb} MB limit` });
 
-  const text = await file.text();
+  const text = (await file.text()).replace(/^\uFEFF/, '');
   const parsed = Papa.parse<string[]>(text, { skipEmptyLines: true });
   const data = parsed.data;
-  const header = (data[0] ?? []).map((h) => String(h).trim().toLowerCase());
+  const header = (data[0] ?? []).map((h) => String(h).trim());
   const rows = Math.max(0, data.length - 1);
+  const headerOk = headersMatchExpected(header, expectedHeaders);
+  const expectedLabel = expectedHeaders.join(',');
   checks.push({
-    ok: header.length === 2 && header[0] === 'id' && header[1] === 'prediction',
-    label: 'Header is id,prediction',
-    note: header.length ? `Found: ${data[0].join(',')}` : 'The file looks empty',
+    ok: headerOk,
+    label: `Header is ${expectedLabel}`,
+    note: headerOk
+      ? undefined
+      : header.length
+        ? `Found: ${data[0].join(',')}${isTwoColCustomHeader(expectedHeaders) ? ' (or id,prediction)' : ''}`
+        : 'The file looks empty',
   });
   checks.push({ ok: rows > 0, label: rows > 0 ? `${rows.toLocaleString('en-US')} prediction rows` : 'No prediction rows' });
 
+  const expectedCols = expectedHeaders.length;
   const seen = new Map<string, number>();
   let dup: string | null = null;
   let blank = 0;
+  let badCols = 0;
   data.slice(1).forEach((r, i) => {
+    if (r.length !== expectedCols) badCols++;
     const id = String(r[0] ?? '').trim();
     if (seen.has(id) && dup === null) dup = `${id} appears on rows ${seen.get(id)! + 2} and ${i + 2}`;
     seen.set(id, i);
-    if (String(r[1] ?? '').trim() === '') blank++;
+    const targets = r.slice(1, expectedCols);
+    if (!id || targets.length < expectedCols - 1 || targets.some((v) => String(v ?? '').trim() === '')) {
+      blank++;
+    }
   });
+  if (badCols > 0) {
+    checks.push({
+      ok: false,
+      label: `Every row has ${expectedCols} columns`,
+      note: `${badCols} row${badCols > 1 ? 's have' : ' has'} the wrong column count`,
+    });
+  }
   checks.push({ ok: dup === null, label: dup === null ? 'No duplicate ids' : 'Duplicate id', note: dup ?? undefined });
-  checks.push({ ok: blank === 0, label: blank === 0 ? 'Every row has a prediction' : `${blank} row${blank > 1 ? 's have' : ' has'} no prediction` });
+  checks.push({ ok: blank === 0, label: blank === 0 ? 'Every row has a prediction' : `${blank} row${blank > 1 ? 's have' : ' has'} missing values` });
 
-  // Header OK labels pass the note only when failing
-  if (checks[2].ok) checks[2].note = undefined;
   return { checks, rows, preview: text.split(/\r?\n/).slice(0, 4) };
 }
 
@@ -84,7 +104,7 @@ function formatSize(b: number) {
   return `${(b / 1024 / 1024).toFixed(1)} MB`;
 }
 
-export default function CsvUploader({ maxMb, leftToday, blockedReason, tone, table, metricName, decimals, submit, boardHref }: Props) {
+export default function CsvUploader({ maxMb, leftToday, blockedReason, tone, table, metricName, decimals, expectedHeaders = [...DEFAULT_EXPECTED_HEADERS], submit, boardHref }: Props) {
   const router = useRouter();
   const t = TONES[tone];
   const inputRef = useRef<HTMLInputElement>(null);
@@ -103,7 +123,7 @@ export default function CsvUploader({ maxMb, leftToday, blockedReason, tone, tab
     if (!f) return;
     setError('');
     setFile(f);
-    const r = await preflight(f, maxMb);
+    const r = await preflight(f, maxMb, expectedHeaders);
     setChecks(r.checks);
     setPreview(r.preview);
     setStep('picked');

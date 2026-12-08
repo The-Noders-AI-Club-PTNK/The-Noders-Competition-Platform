@@ -11,6 +11,7 @@ interface Props {
   tone: 'blue' | 'amber' | 'violet' | 'teal';
   metricName: string;
   decimals: number;
+  expectedHeaders: string[];
 }
 
 export default function PracticeSubmitForm({ problemId, ...rest }: Props) {

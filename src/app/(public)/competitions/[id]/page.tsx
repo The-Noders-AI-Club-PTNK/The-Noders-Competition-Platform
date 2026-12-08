@@ -11,6 +11,7 @@ import { SCORING_METRIC_INFO, metricShortName, metricArrow } from '@/lib/constan
 import { getCompetitionPhase, getNextDeadline, type CompetitionPhase } from '@/lib/utils/competition';
 import { rankContest, metricDecimals } from '@/lib/leaderboard';
 import { splitTitle, getCompetitionById, getBoard } from '@/lib/data/competitions';
+import { getCompetitionExpectedHeaders } from '@/lib/data/answerHeaders';
 import { PHASE_UI } from '@/lib/ui/phase';
 import { vnRange, vnDate, vnDay, vnTime, vnDateTime, shortCountdown, vnDayStart } from '@/lib/ui/dates';
 import { validationSummary } from '@/lib/ui/validation';
@@ -90,7 +91,12 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
   const { code, name } = splitTitle(competition.title);
 
   // Public board (cached) and the viewer's own data in parallel.
-  const [board, viewer] = await Promise.all([getBoard(id, ended), user ? loadViewer(supabase, user.id, competition, now) : Promise.resolve(null)]);
+  const activePhase = phase === 'private_test' ? 'private' : 'public';
+  const [board, viewer, expectedHeaders] = await Promise.all([
+    getBoard(id, ended),
+    user ? loadViewer(supabase, user.id, competition, now) : Promise.resolve(null),
+    getCompetitionExpectedHeaders(id, activePhase),
+  ]);
   const registration = viewer?.registration ?? null;
   const quota = viewer?.quota ?? { daily: 0, total: 0 };
   const mySubs = { data: viewer?.mySubs ?? null };
@@ -295,7 +301,7 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
             <div>
               <div className="mb-1 text-[13px] text-amber-muted">Submission</div>
               <div>
-                CSV with <span className="font-mono text-amber-soft">id,prediction</span>, up to {competition.max_file_size_mb ?? 10} MB
+                CSV with <span className="font-mono text-amber-soft">{expectedHeaders.join(',')}</span>, up to {competition.max_file_size_mb ?? 10} MB
               </div>
             </div>
             <Link href="/guide#scoring" className="text-sm font-semibold text-amber hover:underline">
@@ -329,7 +335,7 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
             rows={[
               ['Total limit', totalLimit >= 1000 ? 'No practical limit' : `${totalLimit.toLocaleString('en-US')} submissions`],
               ['File', `CSV, up to ${competition.max_file_size_mb ?? 10} MB`],
-              ['Columns', <span key="c" className="font-mono text-[13px]">id, prediction</span>],
+              ['Columns', <span key="c" className="font-mono text-[13px]">{expectedHeaders.join(', ')}</span>],
               ['Rejected files', 'Do not count'],
               ...(isTeam ? ([['Limits', 'Shared by the team']] as [string, string][]) : []),
             ]}

@@ -7,13 +7,13 @@ console.log('CSV Validation Function Started')
 
 interface CsvRow {
   id: string
-  value: string
+  values: string[]
 }
 
 interface ParsedCsv {
   headers: string[]
   rows: CsvRow[]
-  badColumnRow: number | null
+  rowColumnCounts: number[]
 }
 
 function resolveSecretKey(): { primary: string; allSecrets: Set<string> } {
@@ -185,7 +185,7 @@ serve(async (req) => {
         return jsonResponse({ success: false, errors: validation.errors }, 400)
       }
 
-      const score = calculateScore(parsedSubmission.rows, parsedAnswer.rows, scoringMetric)
+      const score = calculateScore(parsedSubmission, parsedAnswer, scoringMetric)
       if (!Number.isFinite(score)) {
         throw new Error('Calculated score is not finite')
       }
@@ -297,7 +297,7 @@ serve(async (req) => {
       return jsonResponse({ success: false, errors: validation.errors }, 400)
     }
 
-    const score = calculateScore(parsedSubmission.rows, parsedAnswer.rows, scoringMetric)
+    const score = calculateScore(parsedSubmission, parsedAnswer, scoringMetric)
     if (!Number.isFinite(score)) {
       throw new Error('Calculated score is not finite')
     }
@@ -352,31 +352,47 @@ function splitCsvLine(line: string): string[] {
 function parseCSV(rawText: string): ParsedCsv {
   const text = rawText.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim()
   if (!text) {
-    return { headers: [], rows: [], badColumnRow: null }
+    return { headers: [], rows: [], rowColumnCounts: [] }
   }
 
   const lines = text.split('\n')
   const headers = splitCsvLine(lines[0]).map((h) => h.trim())
   const rows: CsvRow[] = []
-  let badColumnRow: number | null = null
+  const rowColumnCounts: number[] = []
 
   for (let i = 1; i < lines.length; i++) {
     const line = lines[i].trim()
     if (!line) continue
-    const values = splitCsvLine(line)
-    if (values.length !== 2 && badColumnRow === null) {
-      badColumnRow = i + 1
-    }
+    const cols = splitCsvLine(line)
+    rowColumnCounts.push(cols.length)
     rows.push({
-      id: values[0] ?? '',
-      value: values[1] ?? '',
+      id: cols[0] ?? '',
+      values: cols.slice(1),
     })
   }
 
-  return { headers, rows, badColumnRow }
+  return { headers, rows, rowColumnCounts }
 }
 
-// Validate CSV submission
+function headersMatchExpected(submissionHeaders: string[], expectedHeaders: string[]): boolean {
+  if (expectedHeaders.length < 2 || submissionHeaders.length !== expectedHeaders.length) {
+    return false
+  }
+  const sub = submissionHeaders.map((h) => h.trim().toLowerCase())
+  const exp = expectedHeaders.map((h) => h.trim().toLowerCase())
+
+  const exactMatch = sub.every((h, idx) => h === exp[idx])
+  if (exactMatch) return true
+
+  // Backward-compatible 2-column alias: accept `id,prediction` when answer key has 2 columns
+  if (exp.length === 2 && sub[0] === 'id' && sub[1] === 'prediction') {
+    return true
+  }
+
+  return false
+}
+
+// Validate CSV submission against the dataset's answer key schema
 function validateCSV(
   parsedSubmission: ParsedCsv,
   parsedAnswer: ParsedCsv,
@@ -387,19 +403,28 @@ function validateCSV(
   let totalErrors = 0
 
   const addError = (msg: string) => {
+    
     totalErrors++
     if (errors.length < MAX_ERRORS) {
       errors.push(msg)
     }
   }
 
-  const h = parsedSubmission.headers.map((x) => x.toLowerCase())
-  if (h.length !== 2 || h[0] !== 'id' || h[1] !== 'prediction') {
-    addError(`Invalid header: expected "id,prediction", got "${parsedSubmission.headers.join(',')}"`)
+  const expectedHeaders = parsedAnswer.headers
+  const expectedCols = expectedHeaders.length
+  const targetCols = Math.max(1, expectedCols - 1)
+
+  if (!headersMatchExpected(parsedSubmission.headers, expectedHeaders)) {
+    const expectedLabel =
+      expectedCols === 2 && (expectedHeaders[0].toLowerCase() !== 'id' || expectedHeaders[1].toLowerCase() !== 'prediction')
+        ? `"${expectedHeaders.join(',')}" (or "id,prediction")`
+        : `"${expectedHeaders.join(',')}"`
+    addError(`Invalid header: expected ${expectedLabel}, got "${parsedSubmission.headers.join(',')}"`)
   }
 
-  if (parsedSubmission.badColumnRow !== null) {
-    addError(`Row ${parsedSubmission.badColumnRow} does not have exactly 2 columns`)
+  const badColIdx = parsedSubmission.rowColumnCounts.findIndex((c) => c !== expectedCols)
+  if (badColIdx !== -1) {
+    addError(`Row ${badColIdx + 2} has ${parsedSubmission.rowColumnCounts[badColIdx]} columns; expected ${expectedCols}`)
   }
 
   const submission = parsedSubmission.rows
@@ -433,21 +458,23 @@ function validateCSV(
     addError('Duplicate IDs found')
   }
 
-  // Check for empty values
+  // Check for empty values across all target columns
   for (const row of submission) {
-    if (!row.id || !row.value) {
+    if (!row.id || row.values.length < targetCols || row.values.slice(0, targetCols).some((v) => !v)) {
       addError('CSV contains empty values')
       break
     }
   }
 
-  // For regression metrics, ensure every prediction is a valid finite number
+  // For regression metrics, ensure every target prediction is a valid finite number
   if (scoringMetric === 'mae' || scoringMetric === 'rmse') {
-    for (let i = 0; i < submission.length; i++) {
-      const v = submission[i].value
-      if (v !== '' && !Number.isFinite(Number(v))) {
-        addError(`Non-numeric prediction at row ${i + 2}: "${v}"`)
-        break
+    outer: for (let i = 0; i < submission.length; i++) {
+      const vals = submission[i].values.slice(0, targetCols)
+      for (const v of vals) {
+        if (v !== '' && !Number.isFinite(Number(v))) {
+          addError(`Non-numeric prediction at row ${i + 2}: "${v}"`)
+          break outer
+        }
       }
     }
   }
@@ -463,10 +490,40 @@ function validateCSV(
   }
 }
 
-// Main scoring function - routes to appropriate metric calculator
+interface SingleTargetRow {
+  id: string
+  value: string
+}
+
+// Main scoring function - computes metric per target column and averages across target columns
 function calculateScore(
-  submission: CsvRow[],
-  answer: CsvRow[],
+  parsedSubmission: ParsedCsv,
+  parsedAnswer: ParsedCsv,
+  metric: string
+): number {
+  const targetCols = Math.max(1, parsedAnswer.headers.length - 1)
+  let totalScore = 0
+
+  for (let colIdx = 0; colIdx < targetCols; colIdx++) {
+    const subCol: SingleTargetRow[] = parsedSubmission.rows.map((r) => ({
+      id: r.id,
+      value: r.values[colIdx] ?? '',
+    }))
+    const ansCol: SingleTargetRow[] = parsedAnswer.rows.map((r) => ({
+      id: r.id,
+      value: r.values[colIdx] ?? '',
+    }))
+    const colScore = calculateColumnScore(subCol, ansCol, metric)
+    if (!Number.isFinite(colScore)) return Number.NaN
+    totalScore += colScore
+  }
+
+  return totalScore / targetCols
+}
+
+function calculateColumnScore(
+  submission: SingleTargetRow[],
+  answer: SingleTargetRow[],
   metric: string
 ): number {
   switch (metric) {
@@ -492,7 +549,7 @@ function calculateScore(
 // CLASSIFICATION METRICS
 // ============================================================================
 
-function buildConfusionStats(submission: CsvRow[], answer: CsvRow[]) {
+function buildConfusionStats(submission: SingleTargetRow[], answer: SingleTargetRow[]) {
   const answerMap = new Map(answer.map((row) => [row.id, row.value]))
   const submissionMap = new Map(submission.map((row) => [row.id, row.value]))
   const stats = new Map<string, { tp: number; fp: number; fn: number }>()
@@ -527,13 +584,13 @@ function buildConfusionStats(submission: CsvRow[], answer: CsvRow[]) {
 }
 
 // Calculate Accuracy
-function calculateAccuracy(submission: CsvRow[], answer: CsvRow[]): number {
+function calculateAccuracy(submission: SingleTargetRow[], answer: SingleTargetRow[]): number {
   const { correct, total } = buildConfusionStats(submission, answer)
   return total > 0 ? correct / total : 0
 }
 
 // Calculate Precision (Macro-averaged)
-function calculatePrecision(submission: CsvRow[], answer: CsvRow[]): number {
+function calculatePrecision(submission: SingleTargetRow[], answer: SingleTargetRow[]): number {
   const { stats } = buildConfusionStats(submission, answer)
   let totalPrecision = 0
   let classCount = 0
@@ -549,7 +606,7 @@ function calculatePrecision(submission: CsvRow[], answer: CsvRow[]): number {
 }
 
 // Calculate Recall (Macro-averaged)
-function calculateRecall(submission: CsvRow[], answer: CsvRow[]): number {
+function calculateRecall(submission: SingleTargetRow[], answer: SingleTargetRow[]): number {
   const { stats } = buildConfusionStats(submission, answer)
   let totalRecall = 0
   let classCount = 0
@@ -565,7 +622,7 @@ function calculateRecall(submission: CsvRow[], answer: CsvRow[]): number {
 }
 
 // Calculate F1 Score (Macro-averaged)
-function calculateF1Score(submission: CsvRow[], answer: CsvRow[]): number {
+function calculateF1Score(submission: SingleTargetRow[], answer: SingleTargetRow[]): number {
   const { stats } = buildConfusionStats(submission, answer)
   let totalF1 = 0
   let classCount = 0
@@ -588,7 +645,7 @@ function calculateF1Score(submission: CsvRow[], answer: CsvRow[]): number {
 // ============================================================================
 
 // Calculate MAE (Mean Absolute Error)
-function calculateMAE(submission: CsvRow[], answer: CsvRow[]): number {
+function calculateMAE(submission: SingleTargetRow[], answer: SingleTargetRow[]): number {
   const answerMap = new Map(answer.map((row) => [row.id, Number(row.value)]))
   const submissionMap = new Map(submission.map((row) => [row.id, Number(row.value)]))
 
@@ -607,7 +664,7 @@ function calculateMAE(submission: CsvRow[], answer: CsvRow[]): number {
 }
 
 // Calculate RMSE (Root Mean Squared Error)
-function calculateRMSE(submission: CsvRow[], answer: CsvRow[]): number {
+function calculateRMSE(submission: SingleTargetRow[], answer: SingleTargetRow[]): number {
   const answerMap = new Map(answer.map((row) => [row.id, Number(row.value)]))
   const submissionMap = new Map(submission.map((row) => [row.id, Number(row.value)]))
 

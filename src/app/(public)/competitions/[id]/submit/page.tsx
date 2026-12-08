@@ -12,6 +12,8 @@ import { splitTitle } from '@/lib/data/competitions';
 import { vnDayStart, vnNextDayStart, vnDateTime, shortCountdown } from '@/lib/ui/dates';
 import { validationSummary } from '@/lib/ui/validation';
 import { cn } from '@/lib/utils/cn';
+import { getCompetitionExpectedHeaders } from '@/lib/data/answerHeaders';
+import { isTwoColCustomHeader } from '@/lib/submissions/csvHeaders';
 
 // Auth-dependent data must be fresh on every request.
 export const dynamic = 'force-dynamic';
@@ -90,6 +92,8 @@ export default async function SubmitPage({ params }: Props) {
   ]);
 
   const phase = getCompetitionPhase(competition);
+  const activePhase = phase === 'private_test' ? 'private' : 'public';
+  const expectedHeaders = await getCompetitionExpectedHeaders(id, activePhase);
   const running = phase === 'public_test' || phase === 'private_test';
   const dailyLimit = competition.daily_submission_limit ?? 5;
   const totalLimit = competition.total_submission_limit ?? 0;
@@ -165,6 +169,7 @@ export default async function SubmitPage({ params }: Props) {
               tone={tone}
               metricName={metricInfo?.name ?? metricShortName(competition.scoring_metric)}
               decimals={dec}
+              expectedHeaders={expectedHeaders}
             />
           </div>
           <aside className="flex w-full flex-col gap-4 lg:w-[340px] lg:shrink-0">
@@ -172,7 +177,12 @@ export default async function SubmitPage({ params }: Props) {
               <span className="text-[13px] font-semibold text-amber">What the file needs</span>
               <ul className="flex flex-col gap-2 text-[15px]">
                 <li className="rounded-xl bg-white/[0.05] px-3.5 py-2.5">
-                  Header row: <span className="font-mono text-amber-soft">id,prediction</span>
+                  Header row: <span className="font-mono text-amber-soft">{expectedHeaders.join(',')}</span>
+                  {isTwoColCustomHeader(expectedHeaders) ? (
+                    <span className="block text-[13px] text-amber-muted">
+                      (or <span className="font-mono">id,prediction</span>)
+                    </span>
+                  ) : null}
                 </li>
                 <li className="rounded-xl bg-white/[0.05] px-3.5 py-2.5">One row per test id, none missing, no duplicates</li>
                 <li className="rounded-xl bg-white/[0.05] px-3.5 py-2.5">.csv only, up to {competition.max_file_size_mb ?? 10} MB</li>

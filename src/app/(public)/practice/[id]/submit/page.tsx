@@ -9,6 +9,8 @@ import { metricDecimals } from '@/lib/leaderboard';
 import { domainFromTags, DOMAIN_UI } from '@/lib/ui/phase';
 import { vnDayStart, vnNextDayStart, vnDateTime, shortCountdown } from '@/lib/ui/dates';
 import { validationSummary } from '@/lib/ui/validation';
+import { getPracticeExpectedHeaders } from '@/lib/data/answerHeaders';
+import { isTwoColCustomHeader } from '@/lib/submissions/csvHeaders';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -49,11 +51,12 @@ export default async function PracticeSubmitPage({ params }: Props) {
   const dec = metricDecimals(problem.scoring_metric);
   const metricInfo = SCORING_METRIC_INFO[problem.scoring_metric as keyof typeof SCORING_METRIC_INFO];
 
-  const [{ count: today }, { count: total }, { data: mine }, { data: best }] = await Promise.all([
+  const [{ count: today }, { count: total }, { data: mine }, { data: best }, expectedHeaders] = await Promise.all([
     supabase.from('practice_submissions').select('id', { count: 'exact', head: true }).eq('problem_id', id).eq('user_id', user.id).eq('validation_status', 'valid').gte('submitted_at', vnDayStart().toISOString()),
     supabase.from('practice_submissions').select('id', { count: 'exact', head: true }).eq('problem_id', id).eq('user_id', user.id).eq('validation_status', 'valid'),
     supabase.from('practice_submissions').select('id, file_name, score, validation_status, validation_errors, is_best_score, submitted_at').eq('problem_id', id).eq('user_id', user.id).order('submitted_at', { ascending: false }).limit(30),
     supabase.from('practice_submissions').select('score').eq('problem_id', id).eq('user_id', user.id).eq('is_best_score', true).eq('validation_status', 'valid').maybeSingle(),
+    getPracticeExpectedHeaders(id),
   ]);
 
   const dailyLimit = problem.daily_submission_limit ?? 15;
@@ -107,13 +110,20 @@ export default async function PracticeSubmitPage({ params }: Props) {
               tone={TONE[domain]}
               metricName={metricInfo?.name ?? metricShortName(problem.scoring_metric)}
               decimals={dec}
+              expectedHeaders={expectedHeaders}
             />
           </div>
           <aside className="flex w-full flex-col gap-4 lg:w-[340px] lg:shrink-0">
             <div className={`flex flex-col gap-2.5 rounded-[18px] p-6 ${d.bg}`}>
               <span className={`text-[13px] font-semibold ${d.text}`}>The file</span>
               <span className="text-[15px] text-text-secondary">
-                Two columns, <span className="font-mono">id,prediction</span>, one row per test item. {metricInfo?.higher_is_better === false ? 'Lower' : 'Higher'} {metricShortName(problem.scoring_metric)} is better.
+                {expectedHeaders.length} columns, <span className="font-mono">{expectedHeaders.join(',')}</span>
+                {isTwoColCustomHeader(expectedHeaders) ? (
+                  <>
+                    {' '}(or <span className="font-mono">id,prediction</span>)
+                  </>
+                ) : null}
+                , one row per test item. {metricInfo?.higher_is_better === false ? 'Lower' : 'Higher'} {metricShortName(problem.scoring_metric)} is better.
               </span>
               {problem.sample_submission_url && (
                 <a href={problem.sample_submission_url} target="_blank" rel="noopener noreferrer" className={`text-sm font-semibold hover:underline ${d.text}`}>

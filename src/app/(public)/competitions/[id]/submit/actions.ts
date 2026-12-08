@@ -5,6 +5,8 @@ import { revalidatePath } from 'next/cache';
 import { getCompetitionPhase } from '@/lib/utils/competition';
 import { vnDayStart } from '@/lib/ui/dates';
 import { invokeCsvScoring } from '@/lib/submissions/invokeScoring';
+import { getCompetitionExpectedHeaders } from '@/lib/data/answerHeaders';
+import { extractCsvHeadersFromText, headersMatchExpected, isTwoColCustomHeader } from '@/lib/submissions/csvHeaders';
 
 export async function submitSolution(
   competitionId: string,
@@ -152,6 +154,18 @@ export async function submitSolution(
     return { error: 'CSV file must contain at least a header and one data row' };
   }
 
+  // Map phase names to database values
+  const phaseValue = currentPhase === 'public_test' ? 'public' : 'private';
+
+  const expectedHeaders = await getCompetitionExpectedHeaders(competitionId, phaseValue);
+  const subHeaders = extractCsvHeadersFromText(fileContent);
+  if (!headersMatchExpected(subHeaders, expectedHeaders)) {
+    const expectedLabel = isTwoColCustomHeader(expectedHeaders)
+      ? `"${expectedHeaders.join(',')}" (or "id,prediction")`
+      : `"${expectedHeaders.join(',')}"`;
+    return { error: `Invalid CSV header: expected ${expectedLabel}, got "${subHeaders.join(',')}"` };
+  }
+
   // Upload file to Supabase Storage
   // Use team_id for path if team submission, otherwise user_id
   const pathPrefix = submissionTeamId || user.id;
@@ -166,9 +180,6 @@ export async function submitSolution(
   if (uploadError) {
     return { error: `Upload failed: ${uploadError.message}` };
   }
-
-  // Map phase names to database values
-  const phaseValue = currentPhase === 'public_test' ? 'public' : 'private';
 
   // Create submission record with pending validation status
   const submissionData: any = {

@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { Crown } from 'lucide-react';
@@ -9,6 +10,7 @@ import { Badge } from '@/components/ui/Badge';
 import { SCORING_METRIC_INFO, metricShortName, metricArrow } from '@/lib/constants';
 import { metricDecimals, higherIsBetter } from '@/lib/leaderboard';
 import { getPracticeSummaries, getPracticeProblem, getPracticeBoard } from '@/lib/data/practice';
+import { getPracticeExpectedHeaders } from '@/lib/data/answerHeaders';
 import { DOMAIN_UI, domainFromTags, prettyTag, type Domain } from '@/lib/ui/phase';
 import { vnDayStart, vnDateTime } from '@/lib/ui/dates';
 import { validationSummary } from '@/lib/ui/validation';
@@ -48,7 +50,7 @@ export default async function PracticeProblemPage({ params }: Props) {
   const dec = metricDecimals(problem.scoring_metric);
   const metricInfo = SCORING_METRIC_INFO[problem.scoring_metric as keyof typeof SCORING_METRIC_INFO];
 
-  const [publicBoard, { data: mineRaw }, { count: todayCount }, others] = await Promise.all([
+  const [publicBoard, { data: mineRaw }, { count: todayCount }, others, expectedHeaders] = await Promise.all([
     getPracticeBoard(id, hib),
     user
       ? supabase
@@ -69,6 +71,7 @@ export default async function PracticeProblemPage({ params }: Props) {
           .gte('submitted_at', vnDayStart().toISOString())
       : Promise.resolve({ count: 0 }),
     getPracticeSummaries(undefined, user?.id),
+    getPracticeExpectedHeaders(id),
   ]);
   const boardRaw = publicBoard.rows;
   const counts = publicBoard.counts;
@@ -190,20 +193,33 @@ export default async function PracticeProblemPage({ params }: Props) {
           <article className="min-w-0 flex-1 rounded-[18px] bg-bg-surface p-6 sm:p-8">
             {problem.problem_statement ? <Markdown accent={d.text}>{problem.problem_statement}</Markdown> : <p className="text-text-tertiary">{problem.description || 'No problem statement yet.'}</p>}
           </article>
-          <aside className="flex w-full flex-col gap-4 lg:sticky lg:top-[140px] lg:w-[360px] lg:shrink-0">
-            <div className={cn('flex flex-col gap-4 rounded-[18px] p-6', d.bg)}>
-              <div>
+          <aside className="flex w-full min-w-0 flex-col gap-4 lg:sticky lg:top-[140px] lg:w-[360px] lg:shrink-0">
+            <div className={cn('flex min-w-0 flex-col gap-4 rounded-[18px] p-6 [overflow-wrap:anywhere]', d.bg)}>
+              <div className="min-w-0">
                 <div className={cn('mb-1 text-[13px] font-semibold', d.text)}>Metric</div>
                 <div className="font-semibold">{metricInfo?.name ?? problem.scoring_metric}</div>
                 <div className={cn('text-sm', d.muted)}>{hib ? 'Higher is better ↑' : 'Lower is better ↓'}</div>
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className={cn('mb-1 text-[13px]', d.muted)}>File</div>
-                <div>
-                  CSV with <span className="font-mono">id,prediction</span>, up to {problem.max_file_size_mb ?? 10} MB
+                <div className="min-w-0">
+                  CSV with{' '}
+                  <span className="font-mono [overflow-wrap:anywhere]">
+                    {expectedHeaders.map((h, i) => (
+                      <Fragment key={`${h}-${i}`}>
+                        {i > 0 && (
+                          <>
+                            ,<wbr />
+                          </>
+                        )}
+                        {h}
+                      </Fragment>
+                    ))}
+                  </span>
+                  , up to {problem.max_file_size_mb ?? 10} MB
                 </div>
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className={cn('mb-1 text-[13px]', d.muted)}>Limits</div>
                 <div>
                   {dailyLimit} a day · {problem.total_submission_limit ? `${problem.total_submission_limit} in total` : 'no total limit'}

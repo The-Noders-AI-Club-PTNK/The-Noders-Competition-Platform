@@ -12,6 +12,7 @@ interface Props {
   tone: 'blue' | 'amber';
   metricName: string;
   decimals: number;
+  expectedHeaders: string[];
 }
 
 export default function SubmitForm({ competitionId, teamId, ...rest }: Props) {
