@@ -23,6 +23,7 @@ interface MobileMenuProps {
 const TONE: Record<string, { bg: string; text: string }> = {
   '/competitions': { bg: 'bg-violet-bg', text: 'text-violet' },
   '/practice': { bg: 'bg-teal-bg', text: 'text-teal' },
+  '/education': { bg: 'bg-blue-bg', text: 'text-blue' },
   '/teams': { bg: 'bg-amber-bg', text: 'text-amber' },
 };
 

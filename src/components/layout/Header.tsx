@@ -71,17 +71,19 @@ export default function Header({ user, invitations, adminPending, pending = fals
 
   const nav: NavItem[] = inAdmin
     ? [
-        { href: '/admin/dashboard', label: 'Overview', badge: adminPending },
-        { href: '/admin/competitions', label: 'Competitions' },
-        { href: '/admin/practice', label: 'Practice' },
-        { href: '/admin/certificates', label: 'Certificates' },
-      ]
+      { href: '/admin/dashboard', label: 'Overview', badge: adminPending },
+      { href: '/admin/competitions', label: 'Competitions' },
+      { href: '/admin/practice', label: 'Practice' },
+      { href: '/admin/courses', label: 'Courses' },
+      { href: '/admin/certificates', label: 'Certificates' },
+    ]
     : [
-        { href: '/competitions', label: 'Competitions' },
-        { href: '/practice', label: 'Practice' },
-        ...(user ? [{ href: '/teams', label: 'Teams' }] : []),
-        { href: PRODUCTION_DOMAINS.mainSite, label: 'The Noders PTNK', shortLabel: 'The Noders', external: true },
-      ];
+      { href: '/competitions', label: 'Competitions' },
+      { href: '/practice', label: 'Practice' },
+      { href: '/education', label: 'Education' },
+      { href: '/teams', label: 'Teams' },
+      { href: PRODUCTION_DOMAINS.mainSite, label: 'The Noders PTNK', shortLabel: 'The Noders', external: true },
+    ];
 
   const displayName = user?.full_name || user?.email?.split('@')[0] || 'You';
   const hasNews = invitations > 0;
@@ -89,7 +91,7 @@ export default function Header({ user, invitations, adminPending, pending = fals
   return (
     <>
       <div className="sticky top-0 z-40 border-b border-white/[0.08] bg-bg-primary/80 backdrop-blur-xl backdrop-saturate-150">
-        <header className="shell flex min-h-[64px] items-center gap-6 lg:min-h-[68px] lg:gap-11">
+        <header className="shell flex min-h-[64px] items-center gap-6 lg:min-h-[68px] lg:gap-8">
           {/* Wordmark */}
           <Link href={inAdmin ? '/admin/dashboard' : '/'} className="flex shrink-0 items-baseline gap-2.5 text-text-primary">
             <span className="font-brand text-[21px] leading-none lg:text-[23px]">The Noders</span>

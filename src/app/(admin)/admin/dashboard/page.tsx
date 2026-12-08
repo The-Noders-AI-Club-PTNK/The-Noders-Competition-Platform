@@ -103,6 +103,9 @@ export default async function AdminDashboardPage() {
               <Link href="/admin/practice/create" className={buttonClasses({ variant: 'outline', className: 'w-full border-white/25' })}>
                 New practice problem
               </Link>
+              <Link href="/admin/courses/create" className={buttonClasses({ variant: 'outline', className: 'w-full border-white/25' })}>
+                New course
+              </Link>
               <Link href="/admin/certificates/upload" className={buttonClasses({ variant: 'outline', className: 'w-full border-white/25' })}>
                 Upload certificate
               </Link>

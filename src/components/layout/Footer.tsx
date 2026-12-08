@@ -10,6 +10,7 @@ const COLUMNS: { title: string; links: { label: string; href: string; external?:
     links: [
       { label: 'Competitions', href: '/competitions', dot: 'bg-violet' },
       { label: 'Practice', href: '/practice', dot: 'bg-teal' },
+      { label: 'Education', href: '/education', dot: 'bg-blue' },
       { label: 'Teams', href: '/teams', dot: 'bg-amber' },
       { label: 'Dashboard', href: '/dashboard', dot: 'bg-blue' },
     ],

@@ -1,0 +1,256 @@
+import Link from 'next/link';
+import Image from 'next/image';
+import { Metadata } from 'next';
+import { PageBand } from '@/components/ui/PageBand';
+import { buttonClasses } from '@/components/ui/Button';
+import { getCourses, type Course } from '@/lib/data/courses';
+import { CONTACT_INFO } from '@/lib/constants';
+import { cn } from '@/lib/utils/cn';
+
+export const metadata: Metadata = {
+  title: 'Education – The Noders Platform',
+  description:
+    'Short courses in data science and AI, taught by students for students at High School for the Gifted VNUHCM. Each session pairs one concept with hands-on practice.',
+};
+
+export default async function EducationPage() {
+  const courses = await getCourses();
+  const activeCourses = courses.filter((c) => c.status !== 'ended');
+  const pastCourses = courses.filter((c) => c.status === 'ended');
+  const nextCourse =
+    courses.find((c) => c.status === 'open') ?? courses.find((c) => c.status === 'upcoming') ?? null;
+
+  return (
+    <div>
+      <PageBand
+        eyebrow="Education"
+        title="Short courses, by students, for students."
+        description="Small-group courses for students starting out in data and AI. Each session pairs one concept with hands-on practice."
+        aside={
+          nextCourse ? (
+            <aside
+              aria-label="Current status"
+              className="flex flex-col gap-2.5 rounded-[10px] border border-white/30 p-6 text-white"
+            >
+              <p className="flex items-center gap-2.5 text-sm text-navy-text">
+                <span
+                  className={cn(
+                    'inline-block h-2 w-2 rounded-full',
+                    nextCourse.status === 'open' ? 'bg-amber' : 'bg-[#9FB0CF]'
+                  )}
+                />
+                {nextCourse.status === 'open' ? 'Enrolment open' : 'Coming up'}
+              </p>
+              <p className="text-[19px] font-bold leading-snug tracking-[-0.01em]">{nextCourse.title}</p>
+              <div className="mt-1 flex flex-wrap gap-x-6 gap-y-2.5 text-[15px] font-semibold">
+                <Link
+                  href={`/education/${nextCourse.slug}`}
+                  className="text-white underline underline-offset-[3px] transition-colors hover:text-navy-text"
+                >
+                  Details
+                </Link>
+              </div>
+            </aside>
+          ) : (
+            <aside
+              aria-label="Current status"
+              className="flex flex-col gap-2.5 rounded-[10px] border border-white/30 p-6 text-white"
+            >
+              <p className="flex items-center gap-2.5 text-sm text-navy-text">
+                <span className="inline-block h-2 w-2 rounded-full bg-[#9FB0CF]" />
+                No course enrolling right now
+              </p>
+              <p className="text-[19px] font-bold leading-snug tracking-[-0.01em]">
+                The next one is announced on Facebook first.
+              </p>
+              <div className="mt-1 flex flex-wrap gap-x-6 gap-y-2.5 text-[15px] font-semibold">
+                <a
+                  href={CONTACT_INFO.facebook}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-white underline underline-offset-[3px] transition-colors hover:text-navy-text"
+                >
+                  Get notified when enrolment opens
+                </a>
+              </div>
+            </aside>
+          )
+        }
+      />
+
+      {courses.length === 0 ? (
+        <section className="pt-20 sm:pt-[88px]">
+          <div className="shell">
+            <div className="rounded-xl bg-bg-surface px-6 py-8 text-text-tertiary">
+              No courses have been published yet. Check back soon or follow our Facebook page for announcements.
+            </div>
+          </div>
+        </section>
+      ) : (
+        <>
+          {activeCourses.length > 0 && (
+            <section className="pt-20 sm:pt-[88px]">
+              <div className="shell">
+                <h2 className="mb-8 text-[28px] font-bold leading-[1.15] tracking-[-0.025em] text-text-primary sm:text-[34px] lg:text-[40px]">
+                  Courses
+                </h2>
+                {activeCourses.map((course) => (
+                  <CourseListing key={course.id} course={course} />
+                ))}
+              </div>
+            </section>
+          )}
+
+          {pastCourses.length > 0 && (
+            <section className="pt-20 sm:pt-[88px]">
+              <div className="shell">
+                <h2 className="mb-8 text-[28px] font-bold leading-[1.15] tracking-[-0.025em] text-text-primary sm:text-[34px] lg:text-[40px]">
+                  Past courses
+                </h2>
+                {pastCourses.map((course) => (
+                  <CourseListing key={course.id} course={course} />
+                ))}
+              </div>
+            </section>
+          )}
+        </>
+      )}
+
+      <section className="pb-20 pt-20 sm:pb-28 sm:pt-[104px]">
+        <div className="shell">
+          <div className="flex flex-wrap items-center justify-between gap-x-16 gap-y-6 rounded-xl bg-bg-surface p-7 sm:p-10 lg:p-12">
+            <div className="min-w-0 flex-[1_1_520px]">
+              <h2 className="mb-2 text-2xl font-bold leading-tight tracking-[-0.02em] text-text-primary sm:text-[32px]">
+                Want to run a course with us?
+              </h2>
+              <p className="text-text-secondary">
+                Schools, clubs and organisations can co-host a course, as PRISEE did.
+              </p>
+            </div>
+            <a
+              href={`mailto:${CONTACT_INFO.email}`}
+              className={buttonClasses({ variant: 'primary', size: 'lg' })}
+            >
+              Get in touch
+            </a>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function CourseListing({ course }: { course: Course }) {
+  const statusLabel = course.status === 'ended' ? 'Ended' : course.status === 'open' ? 'Open' : 'Upcoming';
+  const sessionHeading =
+    course.status === 'ended'
+      ? `What the ${course.sessions.length} ${course.sessions.length === 1 ? 'session' : 'sessions'} covered`
+      : `What the ${course.sessions.length} ${course.sessions.length === 1 ? 'session' : 'sessions'} cover`;
+
+  return (
+    <div className="mb-16 last:mb-0">
+      <article data-reveal className="rounded-xl bg-bg-surface p-6 sm:p-8 lg:p-10">
+        <div className="flex flex-wrap items-center gap-x-14 gap-y-10">
+          <div className="relative aspect-video min-w-0 flex-[1_1_440px] overflow-hidden rounded-lg bg-navy-deep">
+            {course.cover_image ? (
+              <Image
+                src={course.cover_image}
+                alt={course.cover_alt || course.title}
+                fill
+                sizes="(max-width: 1024px) 100vw, 560px"
+                className="object-cover"
+              />
+            ) : (
+              <div className="flex h-full w-full flex-col justify-between p-6 text-white">
+                <span className="font-mono text-xs uppercase tracking-wider text-navy-text">
+                  {course.kind}
+                  {course.partner ? ` × ${course.partner}` : ''}
+                </span>
+                <span className="text-2xl font-bold leading-tight tracking-[-0.02em]">{course.short_title}</span>
+              </div>
+            )}
+          </div>
+
+          <div className="flex min-w-0 flex-[1_1_440px] flex-col gap-[18px]">
+            <p className="text-sm font-semibold text-blue">
+              {[course.kind, course.partner ? `with ${course.partner}` : null, statusLabel]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+            <h3 className="text-2xl font-bold leading-[1.12] tracking-[-0.025em] text-text-primary sm:text-[34px]">
+              <Link href={`/education/${course.slug}`} className="hover:text-blue">
+                {course.title}
+              </Link>
+            </h3>
+            <p className="leading-relaxed text-text-secondary">{course.description}</p>
+            <dl className="grid grid-cols-3 gap-6 border-y border-[#2A2E37] py-[18px]">
+              <div>
+                <dt className="text-[13px] text-text-muted">For</dt>
+                <dd className="font-semibold text-text-primary">{course.audience}</dd>
+              </div>
+              <div>
+                <dt className="text-[13px] text-text-muted">Format</dt>
+                <dd className="font-semibold text-text-primary">{course.format}</dd>
+              </div>
+              <div>
+                <dt className="text-[13px] text-text-muted">When</dt>
+                <dd className="font-semibold text-text-primary">{course.when_label}</dd>
+              </div>
+            </dl>
+            <div className="flex flex-wrap gap-x-7 gap-y-2.5 text-[15px] font-semibold">
+              <Link href={`/education/${course.slug}`} className="font-semibold text-blue hover:text-text-primary">
+                Course page →
+              </Link>
+              {course.slides_url && (
+                <a
+                  href={course.slides_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-text-primary transition-colors hover:text-blue"
+                >
+                  All slides ↗
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+      </article>
+
+      {course.sessions.length > 0 && (
+        <>
+          <h3 className="mb-1.5 mt-[72px] text-2xl font-bold tracking-[-0.015em] text-text-primary">
+            {sessionHeading}
+          </h3>
+          <p className="mb-6 text-[15px] text-text-tertiary">
+            Each session: concept first, then a hands-on notebook. Slides and recordings are on each session page.
+          </p>
+          <ol data-reveal-group className="border-b border-border-default">
+            {course.sessions.map((s) => (
+              <li key={s.id} className="border-t border-border-default">
+                <Link
+                  href={`/education/${course.slug}/session/${s.session_number}`}
+                  className="group flex flex-wrap gap-x-10 gap-y-3 py-[26px]"
+                >
+                  <span className="flex-[0_0_110px] pt-1 font-mono text-[13px] text-blue">
+                    Session {String(s.session_number).padStart(2, '0')}
+                  </span>
+                  <div className="min-w-0 flex-[1_1_380px]">
+                    <div className="mb-1 text-[19px] font-bold tracking-[-0.01em] text-text-primary transition-colors group-hover:text-blue">
+                      {s.title}
+                    </div>
+                    <div className="text-[15px] text-text-tertiary">{s.goal}</div>
+                  </div>
+                  {s.topics.length > 0 && (
+                    <span className="min-w-0 flex-[1_1_300px] pt-[3px] text-sm text-text-muted">
+                      {s.topics.join(' · ')}
+                    </span>
+                  )}
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+    </div>
+  );
+}
