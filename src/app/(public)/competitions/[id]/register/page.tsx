@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, getServerUser } from '@/lib/supabase/server';
 import { PageBand } from '@/components/ui/PageBand';
 import { Countdown } from '@/components/ui/Countdown';
 import { splitTitle } from '@/lib/data/competitions';
@@ -26,11 +26,9 @@ export async function generateMetadata({ params }: { params: { id: string } }) {
 
 export default async function RegisterPage({ params }: Props) {
   const { id } = params;
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getServerUser();
   if (!user) redirect(`/login?redirect=/competitions/${id}/register`);
+  const supabase = await createClient();
 
   const { data: competition } = (await supabase
     .from('competitions')

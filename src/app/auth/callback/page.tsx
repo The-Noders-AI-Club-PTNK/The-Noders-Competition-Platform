@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { AuthCard } from '@/components/auth/AuthCard';
 
@@ -18,7 +18,11 @@ function safePath(value: string | null): string | null {
  *   send URL #fragments to the server.
  */
 export default function AuthCallbackPage() {
+  const startedRef = useRef(false);
+
   useEffect(() => {
+    if (startedRef.current) return;
+    startedRef.current = true;
     let cancelled = false;
 
     async function handleCallback() {
@@ -41,10 +45,12 @@ export default function AuthCallbackPage() {
 
       if (hashError) {
         const errorCode = hashParams.get('error_code');
+        const errorDescription = hashParams.get('error_description');
         const msg =
-          errorCode === 'otp_expired'
+          errorCode === 'otp_expired' ||
+          errorDescription?.toLowerCase().includes('expired')
             ? 'This verification link has expired or was already used. Please request a new one.'
-            : hashParams.get('error_description') || 'Email verification failed. Please request a new link.';
+            : errorDescription || 'Email verification failed. Please request a new link.';
         window.location.replace(`/login?error=${encodeURIComponent(msg)}`);
         return;
       }

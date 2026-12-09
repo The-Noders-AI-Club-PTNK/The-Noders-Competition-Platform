@@ -43,7 +43,17 @@ export function isActivePath(pathname: string, href: string, external?: boolean)
   return pathname === href || pathname.startsWith(href + '/');
 }
 
-const NO_PREFETCH_PREFIXES = ['/teams', '/profile', '/dashboard', '/admin', '/login', '/signup'];
+const NO_PREFETCH_PREFIXES = [
+  '/competitions',
+  '/practice',
+  '/education',
+  '/teams',
+  '/profile',
+  '/dashboard',
+  '/admin',
+  '/login',
+  '/signup',
+];
 
 export function shouldDisablePrefetch(href: string, external?: boolean) {
   if (external) return false;

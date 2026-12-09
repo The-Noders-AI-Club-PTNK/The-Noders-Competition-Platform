@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, getServerUser } from '@/lib/supabase/server';
 import { PageBand, BandFacts, SectionHead } from '@/components/ui/PageBand';
 import { buttonClasses } from '@/components/ui/Button';
 import { getCompetitionSummaries, getPodium, splitTitle, type CompetitionSummary } from '@/lib/data/competitions';
@@ -14,14 +14,14 @@ import { plainText } from '@/lib/ui/text';
 export const metadata = { title: 'Competitions – The Noders Platform' };
 
 export default async function CompetitionsPage() {
-  const supabase = await createClient();
-  const [{ data: { user } }, competitions] = await Promise.all([supabase.auth.getUser(), getCompetitionSummaries()]);
+  const [user, competitions] = await Promise.all([getServerUser(), getCompetitionSummaries()]);
   const live = competitions.filter((c) => c.phase !== 'ended');
   const ended = competitions.filter((c) => c.phase === 'ended');
 
+  const supabase = user ? await createClient() : null;
   const [podiums, myRegs] = await Promise.all([
     Promise.all(ended.map((c) => getPodium(undefined, c))),
-    user ? getMyRegistrationStatuses(supabase, user.id) : Promise.resolve(new Map<string, string>()),
+    user && supabase ? getMyRegistrationStatuses(supabase, user.id) : Promise.resolve(new Map<string, string>()),
   ]);
 
   const archive: ArchiveItem[] = ended.map((c, i) => ({

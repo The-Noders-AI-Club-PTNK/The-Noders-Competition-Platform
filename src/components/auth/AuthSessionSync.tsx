@@ -1,12 +1,12 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import {
   buildPartitionedDeleteHeader,
   isHttpsBrowser,
-  isSupabaseAuthCookieName,
+  isSupabaseSessionCookieName,
 } from '@/lib/supabase/cookies';
 
 function clearBrowserAuthCookies() {
@@ -15,7 +15,7 @@ function clearBrowserAuthCookies() {
   const names = document.cookie
     .split(';')
     .map((entry) => entry.trim().split('=')[0])
-    .filter((name) => name && isSupabaseAuthCookieName(name));
+    .filter((name) => name && isSupabaseSessionCookieName(name));
 
   names.forEach((name) => {
     document.cookie = `${name}=; Path=/; Max-Age=0; SameSite=Lax${isHttps ? '; Secure' : ''}`;
@@ -32,17 +32,16 @@ function clearBrowserAuthCookies() {
  */
 export default function AuthSessionSync() {
   const router = useRouter();
+  const pathname = usePathname() ?? '/';
   const lastUserIdRef = useRef<string | null | undefined>(undefined);
+  const isAuthCallback =
+    pathname.startsWith('/auth/callback') || pathname.startsWith('/auth/confirm');
 
   useEffect(() => {
+    if (isAuthCallback) return;
+
     const supabase = createClient();
     let active = true;
-
-    supabase.auth.getSession().then(({ data }) => {
-      if (active && lastUserIdRef.current === undefined) {
-        lastUserIdRef.current = data.session?.user?.id ?? null;
-      }
-    });
 
     const {
       data: { subscription },
@@ -85,7 +84,7 @@ export default function AuthSessionSync() {
       active = false;
       subscription.unsubscribe();
     };
-  }, [router]);
+  }, [isAuthCallback, router]);
 
   return null;
 }

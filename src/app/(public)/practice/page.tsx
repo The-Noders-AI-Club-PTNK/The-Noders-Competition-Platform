@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, getServerUser } from '@/lib/supabase/server';
 import { PageBand } from '@/components/ui/PageBand';
 import { buttonClasses } from '@/components/ui/Button';
 import { getPracticeSummaries } from '@/lib/data/practice';
@@ -9,10 +9,8 @@ import PracticeBrowser from './PracticeBrowser';
 export const metadata = { title: 'Practice – The Noders Platform' };
 
 export default async function PracticePage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getServerUser();
+  const supabase = user ? await createClient() : undefined;
 
   const problems = await getPracticeSummaries(supabase, user?.id);
   const tried = problems.filter((p) => p.yourBest !== null).length;

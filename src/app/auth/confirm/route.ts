@@ -5,6 +5,7 @@ import {
   buildPartitionedDeleteHeader,
   isCookieDeletion,
   isHttpsRequest,
+  isSupabaseSessionCookieName,
   mergeAuthCookieOptions,
   resolveRequestOrigin,
 } from '@/lib/supabase/cookies';
@@ -76,6 +77,15 @@ async function resolveDestination(
   return userProfile?.role === 'admin' ? '/admin/dashboard' : '/dashboard';
 }
 
+export function HEAD() {
+  return new Response(null, {
+    status: 200,
+    headers: {
+      'Cache-Control': 'private, no-store, no-cache, max-age=0, must-revalidate',
+    },
+  });
+}
+
 export async function GET(request: NextRequest) {
   const requestUrl = new URL(request.url);
   const origin = resolveRequestOrigin(
@@ -94,6 +104,10 @@ export async function GET(request: NextRequest) {
   const explicitNext = safePath(requestUrl.searchParams.get('next'));
 
   const pendingCookies: { name: string; value: string; options: CookieOptions }[] = [];
+  const existingSessionCookieNames = request.cookies
+    .getAll()
+    .map((c) => c.name)
+    .filter((name) => isSupabaseSessionCookieName(name));
 
   if (errorParam || errorCode) {
     return redirectWithCookies(
@@ -106,6 +120,22 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  // Only expose PKCE code-verifier cookies to the verification client so any
+  // pre-existing expired session cookie never triggers a background refresh or
+  // SIGNED_OUT overwrite while verifyOtp / exchangeCodeForSession runs.
+  const verificationCookies = request.cookies
+    .getAll()
+    .filter((c) => c.name.endsWith('-code-verifier'));
+
+  function expireReplacedSessionChunks() {
+    const writtenNames = new Set(pendingCookies.map((c) => c.name));
+    existingSessionCookieNames.forEach((name) => {
+      if (!writtenNames.has(name)) {
+        pendingCookies.push({ name, value: '', options: { maxAge: 0 } });
+      }
+    });
+  }
+
   const supabase = hasSupabaseEnv()
     ? createServerClient<Database>(
         process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -113,15 +143,18 @@ export async function GET(request: NextRequest) {
         {
           cookies: {
             getAll() {
-              return request.cookies.getAll();
+              return verificationCookies;
             },
             setAll(cookiesToSet) {
               cookiesToSet.forEach((c) => {
                 pendingCookies.push(c);
+                const idx = verificationCookies.findIndex((v) => v.name === c.name);
                 if (c.value === '' || c.options?.maxAge === 0) {
-                  request.cookies.delete(c.name);
+                  if (idx !== -1) verificationCookies.splice(idx, 1);
+                } else if (idx !== -1) {
+                  verificationCookies[idx] = { name: c.name, value: c.value };
                 } else {
-                  request.cookies.set(c.name, c.value);
+                  verificationCookies.push({ name: c.name, value: c.value });
                 }
               });
             },
@@ -153,6 +186,7 @@ export async function GET(request: NextRequest) {
         );
       }
 
+      expireReplacedSessionChunks();
       const destination = await resolveDestination(
         supabase,
         data.session.user.id,
@@ -182,6 +216,7 @@ export async function GET(request: NextRequest) {
         );
       }
 
+      expireReplacedSessionChunks();
       const redirectType = (data as { redirectType?: string | null }).redirectType;
       const destination = await resolveDestination(
         supabase,

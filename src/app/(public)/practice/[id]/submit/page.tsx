@@ -1,6 +1,6 @@
 import { redirect, notFound } from 'next/navigation';
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, getServerUser } from '@/lib/supabase/server';
 import { PageBand } from '@/components/ui/PageBand';
 import { Badge } from '@/components/ui/Badge';
 import PracticeSubmitForm from './PracticeSubmitForm';
@@ -31,11 +31,9 @@ export async function generateMetadata({ params }: { params: { id: string } }) {
 
 export default async function PracticeSubmitPage({ params }: Props) {
   const { id } = params;
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getServerUser();
   if (!user) redirect(`/login?redirect=/practice/${id}/submit`);
+  const supabase = await createClient();
 
   const { data: problem } = (await supabase
     .from('practice_problems')

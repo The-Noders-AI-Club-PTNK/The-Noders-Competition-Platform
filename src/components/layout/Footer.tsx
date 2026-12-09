@@ -4,7 +4,13 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { CONTACT_INFO, PRODUCTION_DOMAINS } from '@/lib/constants';
 
-const NO_PREFETCH_ROUTES = new Set(['/teams', '/dashboard']);
+const NO_PREFETCH_ROUTES = new Set([
+  '/competitions',
+  '/practice',
+  '/education',
+  '/teams',
+  '/dashboard',
+]);
 
 const COLUMNS: { title: string; links: { label: string; href: string; external?: boolean; dot?: string }[] }[] = [
   {

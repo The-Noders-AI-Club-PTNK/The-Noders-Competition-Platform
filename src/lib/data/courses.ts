@@ -1,5 +1,5 @@
 import { cache } from 'react';
-import { createAdminClient, createClient } from '@/lib/supabase/server';
+import { createAdminClient, createClient, getServerUser } from '@/lib/supabase/server';
 import { hasSupabaseAdminEnv } from '@/lib/supabase/mock';
 import { normalizeCourseEmail } from '@/lib/courses/emails';
 import {
@@ -153,16 +153,13 @@ export interface ViewerContext {
 }
 
 export const getCurrentCourseViewer = cache(async (): Promise<ViewerContext> => {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getServerUser();
 
   if (!user) {
     return { userId: null, email: null, isAdmin: false };
   }
 
-  const dbClient = hasSupabaseAdminEnv() ? createAdminClient() : supabase;
+  const dbClient = hasSupabaseAdminEnv() ? createAdminClient() : await createClient();
   const { data: profile } = (await dbClient
     .from('users')
     .select('role, email')

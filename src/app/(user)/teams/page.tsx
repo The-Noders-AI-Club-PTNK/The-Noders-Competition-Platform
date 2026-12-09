@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, getServerUser } from '@/lib/supabase/server';
 import { PageBand } from '@/components/ui/PageBand';
 import { Avatar } from '@/components/ui/Avatar';
 import InvitationActions from '@/components/teams/InvitationActions';
@@ -18,11 +18,9 @@ export const metadata = { title: 'Teams – The Noders Platform' };
 const TINTS = ['bg-amber-bg', 'bg-violet-bg', 'bg-teal-bg', 'bg-blue-bg'];
 
 export default async function TeamsPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getServerUser();
   if (!user) redirect('/login?redirect=/teams');
+  const supabase = await createClient();
 
   const [mine, invitations, { data: allTeams }] = await Promise.all([
     getMyTeams(supabase, user.id),

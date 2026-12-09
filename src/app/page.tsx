@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ArrowRight, Check } from 'lucide-react';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, getServerUser } from '@/lib/supabase/server';
 import { buttonClasses } from '@/components/ui/Button';
 import { BandFacts, SectionHead } from '@/components/ui/PageBand';
 import { getCompetitionSummaries, getTotalParticipants, getPodium, pickSpotlight, splitTitle, type CompetitionSummary, type PodiumEntry } from '@/lib/data/competitions';
@@ -15,17 +15,17 @@ import { plainText } from '@/lib/ui/text';
 import { podiumName } from '@/lib/ui/text';
 
 export default async function HomePage() {
-  const supabase = await createClient();
   // Public data is cached; the session check runs alongside it.
-  const [{ data: { user } }, competitions, totalCount] = await Promise.all([supabase.auth.getUser(), getCompetitionSummaries(), getTotalParticipants()]);
+  const [user, competitions, totalCount] = await Promise.all([getServerUser(), getCompetitionSummaries(), getTotalParticipants()]);
 
   const spotlight = pickSpotlight(competitions);
   const ended = competitions.filter((c) => c.phase === 'ended');
   const latestEnded = ended[0] ?? null;
+  const supabase = user ? await createClient() : null;
   const [problems, podium, mine] = await Promise.all([
     getPracticeSummaries(undefined, user?.id),
     latestEnded ? getPodium(undefined, latestEnded) : Promise.resolve([] as PodiumEntry[]),
-    user ? getMyThings(supabase, user.id) : Promise.resolve(null),
+    user && supabase ? getMyThings(supabase, user.id) : Promise.resolve(null),
   ]);
 
   const totalSubmissions = competitions.reduce((s, c) => s + c.submissions, 0);

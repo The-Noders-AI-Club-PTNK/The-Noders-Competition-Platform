@@ -1,8 +1,13 @@
 import { createServerClient } from '@supabase/ssr';
-import { createClient as createSupabaseClient } from '@supabase/supabase-js';
+import { createClient as createSupabaseClient, type User } from '@supabase/supabase-js';
 import { cookies, headers } from 'next/headers';
+import { cache } from 'react';
 import type { Database } from '@/types/database.types';
-import { isHttpsRequest, mergeAuthCookieOptions } from './cookies';
+import {
+  isHttpsRequest,
+  isSupabaseSessionCookieName,
+  mergeAuthCookieOptions,
+} from './cookies';
 import {
   createMockSupabaseClient,
   hasSupabaseAdminEnv,
@@ -11,6 +16,28 @@ import {
 
 type ServerSupabaseClient = ReturnType<typeof createServerClient<Database>>;
 type AdminSupabaseClient = ReturnType<typeof createSupabaseClient<Database>>;
+
+/**
+ * Per-request cached user lookup for Server Components so RootLayout
+ * (HeaderWithAuth), AdminLayout, and page/data components share one
+ * verified `supabase.auth.getUser()` round-trip per RSC render pass.
+ */
+export const getServerUser = cache(async (): Promise<User | null> => {
+  if (!hasSupabaseEnv()) return null;
+
+  const cookieStore = await cookies();
+  const hasSessionCookie = cookieStore
+    .getAll()
+    .some((cookie) => isSupabaseSessionCookieName(cookie.name));
+
+  if (!hasSessionCookie) return null;
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  return user ?? null;
+});
 
 export async function createClient(): Promise<ServerSupabaseClient> {
   if (!hasSupabaseEnv()) {

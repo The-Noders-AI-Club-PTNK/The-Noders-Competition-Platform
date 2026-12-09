@@ -2,7 +2,7 @@ import { Fragment } from 'react';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { Crown } from 'lucide-react';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, getServerUser } from '@/lib/supabase/server';
 import { buttonClasses } from '@/components/ui/Button';
 import { BandFacts } from '@/components/ui/PageBand';
 import { Markdown } from '@/components/ui/Markdown';
@@ -37,11 +37,11 @@ export async function generateMetadata({ params }: { params: { id: string } }) {
 
 export default async function PracticeProblemPage({ params }: Props) {
   const { id } = params;
-  const supabase = await createClient();
   // Problem (cached, shared with generateMetadata) and the session load together.
-  const [problem, { data: { user } }] = await Promise.all([getPracticeProblem(id), supabase.auth.getUser()]);
+  const [problem, user] = await Promise.all([getPracticeProblem(id), getServerUser()]);
 
   if (!problem) notFound();
+  const supabase = await createClient();
 
   const tags: { id: string; name: string; slug: string }[] = (problem.practice_problem_tags ?? []).map((pt: any) => pt.practice_tags).filter(Boolean);
   const domain = domainFromTags(tags);

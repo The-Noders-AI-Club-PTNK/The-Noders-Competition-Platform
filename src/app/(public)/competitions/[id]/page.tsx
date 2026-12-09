@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, getServerUser } from '@/lib/supabase/server';
 import { buttonClasses } from '@/components/ui/Button';
 import { BandFacts } from '@/components/ui/PageBand';
 import { Countdown } from '@/components/ui/Countdown';
@@ -73,11 +73,11 @@ async function loadViewer(supabase: Awaited<ReturnType<typeof createClient>>, us
 
 export default async function CompetitionDetailPage({ params }: PageProps) {
   const { id } = params;
-  const supabase = await createClient();
 
   // Contest (cached, shared with generateMetadata) and the session load together.
-  const [competition, { data: { user } }] = await Promise.all([getCompetitionById(id), supabase.auth.getUser()]);
+  const [competition, user] = await Promise.all([getCompetitionById(id), getServerUser()]);
   if (!competition) notFound();
+  const supabase = await createClient();
 
   const now = new Date();
   const phase = getCompetitionPhase(competition as any, now);

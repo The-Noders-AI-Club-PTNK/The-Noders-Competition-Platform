@@ -1,13 +1,12 @@
-import { createClient } from '@/lib/supabase/server';
+import { createClient, getServerUser } from '@/lib/supabase/server';
 import Header, { type HeaderUser } from './Header';
 
 export default async function HeaderWithAuth() {
-  const supabase = await createClient();
-  const {
-    data: { user: authUser },
-  } = await supabase.auth.getUser();
+  const authUser = await getServerUser();
 
   if (!authUser) return <Header user={null} invitations={0} adminPending={0} />;
+
+  const supabase = await createClient();
 
   // Profile and pending invitations are independent: fetch them together.
   const [{ data: profile, error }, { count: invitations }] = (await Promise.all([

@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, getServerUser } from '@/lib/supabase/server';
 import { PageBand } from '@/components/ui/PageBand';
 import UploadCertificateForm from './UploadCertificateForm';
 
@@ -10,12 +10,10 @@ export const revalidate = 0;
 export const metadata = { title: 'Upload certificate – Admin' };
 
 export default async function UploadCertificatePage({ searchParams }: { searchParams: { competition?: string } }) {
-  const supabase = await createClient();
   // Admin role enforced by the admin layout. We still need the user id for the upload.
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getServerUser();
   if (!user) redirect('/login');
+  const supabase = await createClient();
 
   const [{ data: competitions }, { data: prefixes }] = (await Promise.all([
     supabase.from('competitions').select('id, title').is('deleted_at', null).order('created_at', { ascending: false }),

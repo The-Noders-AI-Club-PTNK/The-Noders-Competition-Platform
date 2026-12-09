@@ -18,6 +18,7 @@ export function createClient(): BrowserSupabaseClient {
       {
         cookieOptions: getBrowserCookieOptions(),
         auth: {
+          detectSessionInUrl: false,
           lock: async (name, acquireTimeout, fn) => {
             if (typeof navigator !== 'undefined' && navigator?.locks) {
               const controller = new AbortController();

@@ -4,8 +4,9 @@ import {
   buildPartitionedDeleteHeader,
   isCookieDeletion,
   isHttpsRequest,
-  isSupabaseAuthCookieName,
+  isSupabaseSessionCookieName,
   mergeAuthCookieOptions,
+  needsSessionRefresh,
   resolveRequestOrigin,
 } from '@/lib/supabase/cookies';
 import { createMockSupabaseClient, hasSupabaseEnv } from '@/lib/supabase/mock';
@@ -87,22 +88,14 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith(path)
   );
   const isAuthPath = AUTH_PATHS.some((path) => pathname.startsWith(path));
-  const isPrefetch =
-    request.headers.get('next-router-prefetch') !== null ||
-    request.headers.get('purpose') === 'prefetch' ||
-    request.headers.get('x-middleware-prefetch') === '1';
 
-  // Never race refresh tokens on background Next.js prefetches for public routes.
-  if (isPrefetch && !isProtectedPath && !isAuthPath) {
-    return NextResponse.next({ request });
-  }
+  const allCookies = request.cookies.getAll();
+  const hasSessionCookie = allCookies.some((cookie) =>
+    isSupabaseSessionCookieName(cookie.name)
+  );
 
-  const hasAuthCookie = request.cookies
-    .getAll()
-    .some((cookie) => isSupabaseAuthCookieName(cookie.name));
-
-  // Without an auth cookie there is no session to validate or refresh.
-  if (!hasAuthCookie) {
+  // Without a session cookie there is no session to validate or refresh.
+  if (!hasSessionCookie) {
     if (isProtectedPath) {
       const redirectUrl = new URL('/login', origin);
       const fullTarget = `${pathname}${request.nextUrl.search}`;
@@ -111,6 +104,12 @@ export async function middleware(request: NextRequest) {
     }
     const res = NextResponse.next({ request });
     return isAuthPath ? applyNoStore(res) : res;
+  }
+
+  // On public routes, only hit Supabase Auth in middleware when the access
+  // token is expired or near expiry; Server Components verify via getServerUser().
+  if (!isProtectedPath && !isAuthPath && !needsSessionRefresh(allCookies)) {
+    return NextResponse.next({ request });
   }
 
   let response = NextResponse.next({
@@ -189,7 +188,7 @@ export async function middleware(request: NextRequest) {
   if (!user && isNonRetryableAuthError(authError)) {
     const remainingAuthCookies = request.cookies
       .getAll()
-      .filter((cookie) => isSupabaseAuthCookieName(cookie.name));
+      .filter((cookie) => isSupabaseSessionCookieName(cookie.name));
 
     remainingAuthCookies.forEach(({ name }) => {
       request.cookies.delete(name);

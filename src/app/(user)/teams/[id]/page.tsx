@@ -1,6 +1,6 @@
 import { redirect, notFound } from 'next/navigation';
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, getServerUser } from '@/lib/supabase/server';
 import { PageBand } from '@/components/ui/PageBand';
 import { Avatar } from '@/components/ui/Avatar';
 import { InviteCard, CancelInvite, RemoveMember, TeamDetailsForm, DeleteTeamCard } from './TeamManagement';
@@ -14,11 +14,9 @@ const one = (v: any) => (Array.isArray(v) ? v[0] ?? null : v ?? null);
 const nameOf = (u: any) => u?.full_name || u?.email?.split('@')[0] || 'Member';
 
 export default async function TeamDetailPage({ params }: { params: { id: string } }) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getServerUser();
   if (!user) redirect(`/login?redirect=/teams/${params.id}`);
+  const supabase = await createClient();
 
   const [{ data: team }, { data: members }, { data: invites }, { data: regs }] = (await Promise.all([
     supabase.from('teams').select('id, name, description, leader_id, created_at').eq('id', params.id).maybeSingle(),

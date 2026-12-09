@@ -1,15 +1,12 @@
 import { redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
+import { getServerUser } from '@/lib/supabase/server';
 import { PageBand } from '@/components/ui/PageBand';
 import CreateTeamCard from '@/components/teams/CreateTeamCard';
 
 export const metadata = { title: 'Create a team – The Noders Platform' };
 
 export default async function CreateTeamPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getServerUser();
   if (!user) redirect('/login?redirect=/teams/create');
 
   return (

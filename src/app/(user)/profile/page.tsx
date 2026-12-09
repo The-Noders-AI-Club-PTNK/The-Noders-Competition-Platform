@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, getServerUser } from '@/lib/supabase/server';
 import { PageBand, BandFacts } from '@/components/ui/PageBand';
 import { Avatar } from '@/components/ui/Avatar';
 import ProfileForm from './ProfileForm';
@@ -13,11 +13,9 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export default async function ProfilePage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getServerUser();
   if (!user) redirect('/login?redirect=/profile');
+  const supabase = await createClient();
 
   const [{ data: initialProfile, error: profileError }, teams, { count: subs }, { count: practiced }] = await Promise.all([
     supabase.from('users').select('full_name, bio, role, created_at').eq('id', user.id).maybeSingle() as unknown as Promise<{
