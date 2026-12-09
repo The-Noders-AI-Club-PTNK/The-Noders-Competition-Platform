@@ -4,6 +4,9 @@ import { useEffect } from 'react';
 
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+const isReactHydrated = (el: Element): boolean =>
+  Object.keys(el).some((k) => k.startsWith('__reactFiber$') || k.startsWith('__reactInternalInstance$'));
+
 /**
  * Site-wide motion helpers, mounted once in the root layout:
  *
@@ -18,46 +21,117 @@ export default function MotionProvider() {
   useEffect(() => {
     if (reduced() || !('IntersectionObserver' in window)) return;
     const SEL = '[data-reveal], [data-reveal-group]';
+    const observed = new WeakSet<HTMLElement>();
+
+    const reveal = (el: HTMLElement, immediate = false) => {
+      if (el.dataset.shown !== undefined) return;
+      el.dataset.shown = '';
+      if (immediate) {
+        el.dataset.done = '';
+      } else {
+        window.setTimeout(() => {
+          el.dataset.done = '';
+        }, 1100);
+      }
+    };
+
+    const isInViewport = (el: HTMLElement) => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) return false;
+      const vh = window.innerHeight || document.documentElement.clientHeight;
+      return rect.top < vh && rect.bottom > 0;
+    };
 
     const io = new IntersectionObserver(
       (entries) => {
         for (const e of entries) {
           if (!e.isIntersecting) continue;
           const el = e.target as HTMLElement;
-          el.dataset.shown = '';
+          if (el.closest('[hidden], template') || !isReactHydrated(el)) continue;
+          reveal(el);
           io.unobserve(el);
-          window.setTimeout(() => (el.dataset.done = ''), 1100);
         }
       },
-      { rootMargin: '0px 0px -8% 0px' }
+      { rootMargin: '0px', threshold: 0 }
     );
 
-    // Anything already on screen is shown at once (no flicker); the rest waits for the observer.
-    const take = (el: HTMLElement) => {
-      if (el.dataset.shown !== undefined || el.dataset.revealSeen) return;
-      el.dataset.revealSeen = '1';
-      if (el.getBoundingClientRect().top < window.innerHeight * 0.92) {
-        el.dataset.shown = '';
-        el.dataset.done = '';
-      } else io.observe(el);
-    };
-    const scan = (node: ParentNode) => {
-      if (node instanceof HTMLElement && node.matches(SEL)) take(node);
-      node.querySelectorAll<HTMLElement>(SEL).forEach(take);
+    const take = (el: HTMLElement, immediate = false): boolean => {
+      if (el.dataset.shown !== undefined) return true;
+      if (el.closest('[hidden], template')) return false;
+      // Wait until React hydrates streamed Suspense nodes before mutating data-* attributes.
+      if (!isReactHydrated(el)) return false;
+
+      if (isInViewport(el)) {
+        reveal(el, immediate);
+        io.unobserve(el);
+        return true;
+      }
+      if (!observed.has(el)) {
+        observed.add(el);
+        io.observe(el);
+      }
+      return true;
     };
 
-    scan(document);
+    let rafId = 0;
+    let settleTimer = 0;
+    let retryTimer = 0;
+    let retryCount = 0;
+
+    const checkVisible = (immediate = false) => {
+      let hasUnhydrated = false;
+      document.querySelectorAll<HTMLElement>(SEL).forEach((el) => {
+        if (!take(el, immediate)) {
+          hasUnhydrated = true;
+        }
+      });
+      if (hasUnhydrated && retryCount < 20) {
+        retryCount += 1;
+        if (retryTimer) window.clearTimeout(retryTimer);
+        retryTimer = window.setTimeout(() => scheduleCheck(immediate), 50);
+      } else {
+        retryCount = 0;
+      }
+    };
+
+    const scheduleCheck = (immediate = false) => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        checkVisible(immediate);
+      });
+    };
+
     document.documentElement.classList.add('reveal-ready');
+    scheduleCheck(true);
+    settleTimer = window.setTimeout(() => checkVisible(false), 360);
 
-    // Streamed / client-rendered content arrives later: pick it up as it is inserted.
     const mo = new MutationObserver((muts) => {
-      for (const m of muts) m.addedNodes.forEach((n) => n instanceof HTMLElement && scan(n));
+      const hasElements = muts.some((m) =>
+        Array.from(m.addedNodes).some((n) => n instanceof HTMLElement && !n.closest('[hidden], template'))
+      );
+      if (!hasElements) return;
+      retryCount = 0;
+      scheduleCheck(true);
+      if (settleTimer) window.clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(() => checkVisible(false), 360);
     });
     mo.observe(document.body, { childList: true, subtree: true });
+
+    const onScrollOrResize = () => scheduleCheck(false);
+    window.addEventListener('scroll', onScrollOrResize, { passive: true, capture: true });
+    window.addEventListener('resize', onScrollOrResize, { passive: true });
+    window.addEventListener('pageshow', onScrollOrResize);
 
     return () => {
       io.disconnect();
       mo.disconnect();
+      if (rafId) window.cancelAnimationFrame(rafId);
+      if (settleTimer) window.clearTimeout(settleTimer);
+      if (retryTimer) window.clearTimeout(retryTimer);
+      window.removeEventListener('scroll', onScrollOrResize, { capture: true });
+      window.removeEventListener('resize', onScrollOrResize);
+      window.removeEventListener('pageshow', onScrollOrResize);
     };
   }, []);
 

@@ -91,17 +91,17 @@ export default function Header({ user, invitations, adminPending, pending = fals
   return (
     <>
       <div className="sticky top-0 z-40 border-b border-white/[0.08] bg-bg-primary/80 backdrop-blur-xl backdrop-saturate-150">
-        <header className="shell flex min-h-[64px] items-center gap-6 lg:min-h-[68px] lg:gap-8">
+        <header className="shell flex min-h-[64px] items-center gap-6 lg:min-h-[68px] lg:gap-5 xl:gap-8">
           {/* Wordmark */}
-          <Link href={inAdmin ? '/admin/dashboard' : '/'} className="flex shrink-0 items-baseline gap-2.5 text-text-primary">
-            <span className="font-brand text-[21px] leading-none lg:text-[23px]">The Noders</span>
-            <span className={cn('text-[13px] font-semibold', inAdmin ? 'text-amber-soft' : 'text-blue')}>
+          <Link href={inAdmin ? '/admin/dashboard' : '/'} className="flex shrink-0 items-baseline gap-2.5 whitespace-nowrap text-text-primary">
+            <span className="whitespace-nowrap font-brand text-[21px] leading-none lg:text-[23px]">The Noders</span>
+            <span className={cn('whitespace-nowrap text-[13px] font-semibold', inAdmin ? 'text-amber-soft' : 'text-blue')}>
               {inAdmin ? 'Admin' : 'Platform'}
             </span>
           </Link>
 
           {/* Desktop nav */}
-          <nav aria-label={inAdmin ? 'Admin' : 'Main'} className="hidden flex-1 items-center gap-5 text-[15px] font-medium lg:flex xl:gap-7">
+          <nav aria-label={inAdmin ? 'Admin' : 'Main'} className="hidden flex-1 items-center gap-4 text-[15px] font-medium lg:flex xl:gap-7">
             {nav.map((item) => {
               const active = isActivePath(pathname, item.href, item.external);
               return (
@@ -137,15 +137,15 @@ export default function Header({ user, invitations, adminPending, pending = fals
           </nav>
 
           {/* Desktop right side */}
-          <div className="ml-auto hidden items-center gap-6 text-[15px] font-medium lg:flex">
+          <div className="ml-auto hidden shrink-0 items-center gap-4 text-[15px] font-medium lg:flex xl:gap-6">
             {inAdmin ? (
-              <Link href="/" className="text-text-tertiary hover:text-text-primary">
+              <Link href="/" className="whitespace-nowrap text-text-tertiary hover:text-text-primary">
                 View site ↗
               </Link>
             ) : (
               <Link
                 href="/verify"
-                className={cn(isActivePath(pathname, '/verify') ? 'text-white' : 'text-text-tertiary hover:text-text-primary')}
+                className={cn('whitespace-nowrap', isActivePath(pathname, '/verify') ? 'text-white' : 'text-text-tertiary hover:text-text-primary')}
               >
                 Verify certificate
               </Link>
@@ -223,13 +223,13 @@ export default function Header({ user, invitations, adminPending, pending = fals
                 )}
               </div>
             ) : (
-              <div className="flex items-center gap-2.5">
-                <Link href="/login" className="inline-flex min-h-[42px] items-center px-2 text-text-primary">
+              <div className="flex shrink-0 items-center gap-2.5">
+                <Link href="/login" className="inline-flex min-h-[42px] items-center whitespace-nowrap px-2 text-text-primary">
                   Sign in
                 </Link>
                 <Link
                   href="/signup"
-                  className="inline-flex min-h-[42px] items-center rounded-lg bg-text-primary px-4 font-semibold text-bg-primary hover:bg-white"
+                  className="inline-flex min-h-[42px] items-center whitespace-nowrap rounded-lg bg-text-primary px-4 font-semibold text-bg-primary hover:bg-white"
                 >
                   Create account
                 </Link>

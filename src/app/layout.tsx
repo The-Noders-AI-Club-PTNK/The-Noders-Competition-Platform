@@ -48,8 +48,8 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${sans.variable} ${mono.variable} ${brand.variable}`}>
-      <body className="font-sans bg-bg-primary text-text-primary antialiased flex flex-col min-h-screen">
+    <html lang="en" suppressHydrationWarning className={`${sans.variable} ${mono.variable} ${brand.variable}`}>
+      <body suppressHydrationWarning className="font-sans bg-bg-primary text-text-primary antialiased flex flex-col min-h-screen">
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-text-primary focus:px-5 focus:py-3 focus:font-semibold focus:text-bg-primary"

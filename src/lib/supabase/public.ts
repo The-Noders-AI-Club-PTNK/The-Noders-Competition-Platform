@@ -1,4 +1,5 @@
 import { createClient as createSupabaseClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createMockSupabaseClient, hasSupabaseEnv } from './mock';
 
 let client: SupabaseClient | undefined;
 
@@ -9,10 +10,17 @@ let client: SupabaseClient | undefined;
  * users. Never use it for anything user-specific.
  */
 export function createPublicClient(): SupabaseClient {
+  if (!hasSupabaseEnv()) {
+    return createMockSupabaseClient();
+  }
   if (!client) {
-    client = createSupabaseClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    });
+    try {
+      client = createSupabaseClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      });
+    } catch {
+      return createMockSupabaseClient();
+    }
   }
   return client;
 }

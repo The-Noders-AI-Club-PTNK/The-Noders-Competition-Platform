@@ -178,8 +178,7 @@ export async function registerForCompetition(
     }
 
     // Create team registration
-    // @ts-ignore - Supabase types need regeneration
-    const { error: regError } = await supabase.from('registrations').insert({
+    const { error: regError } = await (supabase.from('registrations') as any).insert({
       team_id: teamId,
       competition_id: competitionId,
       status: 'pending',
@@ -211,8 +210,7 @@ export async function registerForCompetition(
   }
 
   // Create individual registration
-  // @ts-ignore - Supabase types need regeneration
-  const { error: regError } = await supabase.from('registrations').insert({
+  const { error: regError } = await (supabase.from('registrations') as any).insert({
     user_id: user.id,
     competition_id: competitionId,
     status: 'pending',

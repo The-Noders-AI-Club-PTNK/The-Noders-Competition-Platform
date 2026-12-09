@@ -153,8 +153,7 @@ export async function createCompetition(formData: FormData) {
   }
 
   // Create competition
-  // @ts-ignore - Supabase types need regeneration
-  const { data: competition, error: createError } = (await supabase.from('competitions').insert({
+  const { data: competition, error: createError } = (await (supabase.from('competitions') as any).insert({
       title,
       description,
       problem_statement: problemStatement || description,
@@ -206,8 +205,7 @@ export async function createCompetition(formData: FormData) {
     }
 
     // Save public answer key metadata to test_datasets table
-    // @ts-ignore - Supabase types need regeneration
-    const { error: publicDatasetError } = await supabase.from('test_datasets').insert({
+    const { error: publicDatasetError } = await (supabase.from('test_datasets') as any).insert({
         competition_id: competition.id,
         phase: 'public',
         file_path: publicFilePath,
@@ -243,8 +241,7 @@ export async function createCompetition(formData: FormData) {
       }
 
       // Save private answer key metadata
-      // @ts-ignore - Supabase types need regeneration
-      const { error: privateDatasetError } = await supabase.from('test_datasets').insert({
+      const { error: privateDatasetError } = await (supabase.from('test_datasets') as any).insert({
           competition_id: competition.id,
           phase: 'private',
           file_path: privateFilePath,
