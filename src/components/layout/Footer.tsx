@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { CONTACT_INFO, PRODUCTION_DOMAINS } from '@/lib/constants';
 
+const NO_PREFETCH_ROUTES = new Set(['/teams', '/dashboard']);
+
 const COLUMNS: { title: string; links: { label: string; href: string; external?: boolean; dot?: string }[] }[] = [
   {
     title: 'Platform',
@@ -58,7 +60,11 @@ export default function Footer() {
                         {l.label}
                       </a>
                     ) : (
-                      <Link href={l.href} className="band-link inline-flex items-center gap-2">
+                      <Link
+                        href={l.href}
+                        prefetch={NO_PREFETCH_ROUTES.has(l.href) ? false : undefined}
+                        className="band-link inline-flex items-center gap-2"
+                      >
                         {l.dot && <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${l.dot}`} />}
                         {l.label}
                       </Link>

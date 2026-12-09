@@ -44,7 +44,7 @@ export default async function PracticePage() {
             <div className="flex flex-col gap-3 rounded-2xl bg-navy-deep p-6">
               <p className="text-lg font-bold">Anyone can read the problems.</p>
               <p className="text-[15px] text-navy-text">Sign in to submit, track your progress and appear on the leaderboards.</p>
-              <Link href="/login?redirect=/practice" className={buttonClasses({ className: 'w-fit bg-white text-navy-deep' })}>
+              <Link href="/login?redirect=/practice" prefetch={false} className={buttonClasses({ className: 'w-fit bg-white text-navy-deep' })}>
                 Sign in
               </Link>
             </div>

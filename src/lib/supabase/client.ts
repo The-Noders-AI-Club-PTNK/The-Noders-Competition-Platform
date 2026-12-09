@@ -26,13 +26,18 @@ export function createClient(): BrowserSupabaseClient {
                   ? acquireTimeout
                   : 5000;
               const timer = setTimeout(() => controller.abort(), timeoutMs);
+              let entered = false;
               try {
                 return await navigator.locks.request(
                   name,
                   { signal: controller.signal },
-                  fn
+                  async () => {
+                    entered = true;
+                    return await fn();
+                  }
                 );
-              } catch {
+              } catch (err) {
+                if (entered) throw err;
                 return await fn();
               } finally {
                 clearTimeout(timer);

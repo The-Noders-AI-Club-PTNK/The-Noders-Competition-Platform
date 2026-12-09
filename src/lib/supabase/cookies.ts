@@ -49,40 +49,49 @@ export function isHttpsBrowser(): boolean {
 }
 
 /**
- * Build Supabase auth cookie attributes that work both in top-level tabs and
- * inside HTTPS embedded iframes, while still functioning on local HTTP dev.
+ * Build standard Supabase auth cookie attributes for SSR and browser clients.
  *
  * Note: Supabase SSR browser/server sync requires `httpOnly: false` so the
  * browser client can read and auto-refresh session cookies alongside SSR.
+ * Avoid `Partitioned` / `SameSite=None` on standard web requests because
+ * CHIPS partitioned cookies live in a separate jar and fail to overwrite or
+ * expire existing unpartitioned cookies.
  */
 export function mergeAuthCookieOptions(
   options: CookieOptions | undefined,
   isHttps: boolean
 ): CookieOptions {
-  const base: CookieOptions = {
+  return {
     path: '/',
     httpOnly: false,
-    ...options,
-  };
-
-  if (isHttps) {
-    return {
-      ...base,
-      sameSite: 'none',
-      secure: true,
-      partitioned: true,
-    };
-  }
-
-  return {
-    ...base,
     sameSite: 'lax',
-    secure: false,
+    ...options,
+    secure: isHttps,
   };
 }
 
 export function getBrowserCookieOptions(): CookieOptions {
   return mergeAuthCookieOptions(undefined, isHttpsBrowser());
+}
+
+export function isCookieDeletion(
+  value: string,
+  options?: CookieOptions
+): boolean {
+  return value === '' || options?.maxAge === 0;
+}
+
+export function isSupabaseAuthCookieName(name: string): boolean {
+  return name.startsWith('sb-') && name.includes('-auth-token');
+}
+
+/**
+ * Build a Set-Cookie header value that expires a legacy `Partitioned` cookie
+ * when an auth cookie is deleted on HTTPS. Only emit on cookie deletion so
+ * older browsers that ignore `Partitioned` never delete an active session.
+ */
+export function buildPartitionedDeleteHeader(name: string): string {
+  return `${name}=; Path=/; Max-Age=0; SameSite=None; Secure; Partitioned`;
 }
 
 /**

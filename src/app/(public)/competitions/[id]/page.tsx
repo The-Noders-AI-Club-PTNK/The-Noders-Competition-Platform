@@ -587,12 +587,12 @@ function HeroCard(props: {
         </Link>
       ) : (
         <>
-          <Link href={`/login?redirect=/competitions/${id}`} className={buttonClasses({ variant: 'accent', tone: 'violet', size: 'lg', className: 'w-full' })}>
+          <Link href={`/login?redirect=/competitions/${id}`} prefetch={false} className={buttonClasses({ variant: 'accent', tone: 'violet', size: 'lg', className: 'w-full' })}>
             Sign in to register
           </Link>
           <p className="text-[13px] text-violet-soft">
             New here?{' '}
-            <Link href="/signup" className="font-semibold text-white hover:underline">
+            <Link href="/signup" prefetch={false} className="font-semibold text-white hover:underline">
               Create an account
             </Link>
             , it takes a minute.

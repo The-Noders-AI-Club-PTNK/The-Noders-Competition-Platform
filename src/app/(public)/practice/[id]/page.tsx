@@ -283,7 +283,7 @@ export default async function PracticeProblemPage({ params }: Props) {
                       {String(board.length + 1).padStart(2, '0')}
                     </span>
                     <span className="min-w-0 flex-1 text-text-muted">{user ? 'Your spot, once you submit' : 'Sign in and submit to join the board'}</span>
-                    <Link href={user ? `/practice/${id}/submit` : `/login?redirect=/practice/${id}`} className={cn('shrink-0 text-sm font-semibold hover:underline', d.text)}>
+                    <Link href={user ? `/practice/${id}/submit` : `/login?redirect=/practice/${id}`} prefetch={false} className={cn('shrink-0 text-sm font-semibold hover:underline', d.text)}>
                       {user ? 'Submit →' : 'Sign in →'}
                     </Link>
                   </li>

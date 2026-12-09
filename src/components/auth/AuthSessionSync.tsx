@@ -3,6 +3,27 @@
 import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import {
+  buildPartitionedDeleteHeader,
+  isHttpsBrowser,
+  isSupabaseAuthCookieName,
+} from '@/lib/supabase/cookies';
+
+function clearBrowserAuthCookies() {
+  if (typeof document === 'undefined' || !document.cookie) return;
+  const isHttps = isHttpsBrowser();
+  const names = document.cookie
+    .split(';')
+    .map((entry) => entry.trim().split('=')[0])
+    .filter((name) => name && isSupabaseAuthCookieName(name));
+
+  names.forEach((name) => {
+    document.cookie = `${name}=; Path=/; Max-Age=0; SameSite=Lax${isHttps ? '; Secure' : ''}`;
+    if (isHttps) {
+      document.cookie = buildPartitionedDeleteHeader(name);
+    }
+  });
+}
 
 /**
  * Keeps Next.js Server Components (such as the header and protected pages)
@@ -30,9 +51,17 @@ export default function AuthSessionSync() {
       const nextUserId = session?.user?.id ?? null;
       const prevUserId = lastUserIdRef.current;
 
+      if (event === 'INITIAL_SESSION') {
+        if (prevUserId === undefined) {
+          lastUserIdRef.current = nextUserId;
+        }
+        return;
+      }
+
       if (event === 'SIGNED_OUT') {
         lastUserIdRef.current = null;
-        if (prevUserId !== null) {
+        clearBrowserAuthCookies();
+        if (typeof prevUserId === 'string') {
           router.refresh();
         }
         return;

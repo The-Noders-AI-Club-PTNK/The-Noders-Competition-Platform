@@ -2,6 +2,8 @@ import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import type { EmailOtpType } from '@supabase/supabase-js';
 import { NextRequest, NextResponse } from 'next/server';
 import {
+  buildPartitionedDeleteHeader,
+  isCookieDeletion,
   isHttpsRequest,
   mergeAuthCookieOptions,
   resolveRequestOrigin,
@@ -28,9 +30,20 @@ function redirectWithCookies(
   isHttps: boolean
 ) {
   const response = NextResponse.redirect(url);
+  const deletedNames = new Set<string>();
   cookiesToSet.forEach(({ name, value, options }) => {
+    if (isCookieDeletion(value, options)) {
+      deletedNames.add(name);
+    } else {
+      deletedNames.delete(name);
+    }
     response.cookies.set(name, value, mergeAuthCookieOptions(options, isHttps));
   });
+  if (isHttps) {
+    deletedNames.forEach((name) => {
+      response.headers.append('set-cookie', buildPartitionedDeleteHeader(name));
+    });
+  }
   response.headers.set(
     'Cache-Control',
     'private, no-store, no-cache, max-age=0, must-revalidate'

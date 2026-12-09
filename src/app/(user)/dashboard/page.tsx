@@ -195,7 +195,7 @@ export default async function DashboardPage() {
                 </Link>
               ))}
               {allDone && !p?.bio && (
-                <Link href="/profile" className="lift flex flex-col gap-2 rounded-2xl bg-bg-elevated p-5 text-text-primary sm:p-6">
+                <Link href="/profile" prefetch={false} className="lift flex flex-col gap-2 rounded-2xl bg-bg-elevated p-5 text-text-primary sm:p-6">
                   <span className="text-[13px] font-semibold text-text-tertiary">Profile</span>
                   <span className="text-lg font-bold leading-snug">Add a short bio</span>
                   <span className="text-sm text-text-muted">It shows on your teams. One line is enough.</span>
