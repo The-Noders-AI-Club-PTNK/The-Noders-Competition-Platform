@@ -2,12 +2,15 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { signIn } from './actions';
+import { createClient } from '@/lib/supabase/client';
 import { AuthField, PasswordField } from '@/components/auth/AuthFields';
 import { AuthNotice } from '@/components/auth/AuthCard';
 import { buttonClasses } from '@/components/ui/Button';
 
 export default function LoginForm({ redirectTo, error: initialError, message }: { redirectTo: string | null; error: string | null; message: string | null }) {
+  const router = useRouter();
   const [error, setError] = useState(initialError ?? '');
   const [busy, setBusy] = useState(false);
 
@@ -15,12 +18,31 @@ export default function LoginForm({ redirectTo, error: initialError, message }: 
     e.preventDefault();
     setError('');
     setBusy(true);
-    const fd = new FormData(e.currentTarget);
-    if (redirectTo) fd.append('redirect', redirectTo);
-    // On success the action redirects; we only get here on failure.
-    const res = await signIn(fd);
-    if (res?.error) {
-      setError(res.error);
+    try {
+      const fd = new FormData(e.currentTarget);
+      if (redirectTo) fd.append('redirect', redirectTo);
+      const res = await signIn(fd);
+      if (res?.error) {
+        setError(res.error);
+        setBusy(false);
+        return;
+      }
+
+      if (res?.success && res.redirectTo) {
+        // Hydrate the browser Supabase singleton from the freshly set session cookies
+        try {
+          await createClient().auth.getSession();
+        } catch {
+          // Ignore browser storage sync errors and continue navigation
+        }
+        router.replace(res.redirectTo);
+        router.refresh();
+        return;
+      }
+
+      setBusy(false);
+    } catch {
+      setError('Unable to sign in right now. Please try again.');
       setBusy(false);
     }
   }

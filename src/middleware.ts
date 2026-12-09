@@ -1,13 +1,43 @@
-import { createServerClient, type CookieOptions } from '@supabase/ssr';
+import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import {
+  isHttpsRequest,
+  mergeAuthCookieOptions,
+  resolveRequestOrigin,
+} from '@/lib/supabase/cookies';
 import { createMockSupabaseClient, hasSupabaseEnv } from '@/lib/supabase/mock';
+
+const PROTECTED_PATHS = ['/dashboard', '/admin', '/profile', '/teams'];
+const AUTH_PATHS = ['/login', '/signup'];
+
+function safeRedirectPath(value: string | null): string | null {
+  if (!value || !value.startsWith('/') || value.startsWith('//')) return null;
+  if (AUTH_PATHS.some((path) => value === path || value.startsWith(`${path}?`) || value.startsWith(`${path}/`))) {
+    return null;
+  }
+  return value;
+}
+
+function applyNoStore(res: NextResponse): NextResponse {
+  res.headers.set(
+    'Cache-Control',
+    'private, no-store, no-cache, max-age=0, must-revalidate'
+  );
+  res.headers.set('Pragma', 'no-cache');
+  return res;
+}
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({
-    request: {
-      headers: request.headers,
-    },
+    request,
   });
+
+  const isHttps = isHttpsRequest(request.headers, request.nextUrl.protocol);
+  const origin = resolveRequestOrigin(
+    request.headers,
+    request.nextUrl.origin,
+    request.nextUrl.protocol
+  );
 
   const supabase = hasSupabaseEnv()
     ? createServerClient(
@@ -15,42 +45,29 @@ export async function middleware(request: NextRequest) {
         process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
         {
           cookies: {
-            get(name: string) {
-              return request.cookies.get(name)?.value;
+            getAll() {
+              return request.cookies.getAll();
             },
-        set(name: string, value: string, options: CookieOptions) {
-          request.cookies.set({
-            name,
-            value,
-            ...options,
-          });
-          response = NextResponse.next({
-            request: {
-              headers: request.headers,
-            },
-          });
-          response.cookies.set({
-            name,
-            value,
-            ...options,
-          });
-        },
-        remove(name: string, options: CookieOptions) {
-          request.cookies.set({
-            name,
-            value: '',
-            ...options,
-          });
-          response = NextResponse.next({
-            request: {
-              headers: request.headers,
-            },
-          });
-          response.cookies.set({
-            name,
-            value: '',
-            ...options,
-          });
+            setAll(cookiesToSet) {
+              cookiesToSet.forEach(({ name, value, options }) => {
+                if (value === '' || options?.maxAge === 0) {
+                  request.cookies.delete(name);
+                } else {
+                  request.cookies.set(name, value);
+                }
+              });
+
+              response = NextResponse.next({
+                request,
+              });
+
+              cookiesToSet.forEach(({ name, value, options }) => {
+                response.cookies.set(
+                  name,
+                  value,
+                  mergeAuthCookieOptions(options, isHttps)
+                );
+              });
             },
           },
         }
@@ -63,7 +80,7 @@ export async function middleware(request: NextRequest) {
     response.cookies.getAll().forEach((cookie) => {
       redirectResponse.cookies.set(cookie);
     });
-    return redirectResponse;
+    return applyNoStore(redirectResponse);
   }
 
   // Handle email verification code / token_hash in URL (redirect from email)
@@ -75,7 +92,7 @@ export async function middleware(request: NextRequest) {
   const otpType = request.nextUrl.searchParams.get('type');
 
   if (!isAuthVerifyRoute && (code || (tokenHash && otpType))) {
-    const confirmUrl = new URL('/auth/confirm', request.url);
+    const confirmUrl = new URL('/auth/confirm', origin);
     if (code) confirmUrl.searchParams.set('code', code);
     if (tokenHash) confirmUrl.searchParams.set('token_hash', tokenHash);
     if (otpType) confirmUrl.searchParams.set('type', otpType);
@@ -90,55 +107,65 @@ export async function middleware(request: NextRequest) {
   }
 
   // Refresh session if expired
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
-  // Protected routes - require authentication
-  const protectedPaths = ['/dashboard', '/admin', '/profile', '/teams'];
-  const isProtectedPath = protectedPaths.some(path =>
-    request.nextUrl.pathname.startsWith(path)
+  const pathname = request.nextUrl.pathname;
+  const isProtectedPath = PROTECTED_PATHS.some((path) =>
+    pathname.startsWith(path)
   );
+  const isAuthPath = AUTH_PATHS.some((path) => pathname.startsWith(path));
+
+  if (isProtectedPath || isAuthPath || isAuthVerifyRoute) {
+    applyNoStore(response);
+  }
 
   if (isProtectedPath && !user) {
-    // Redirect to login if accessing protected route without auth
-    const redirectUrl = new URL('/login', request.url);
-    redirectUrl.searchParams.set('redirect', request.nextUrl.pathname);
+    const redirectUrl = new URL('/login', origin);
+    const fullTarget = `${pathname}${request.nextUrl.search}`;
+    redirectUrl.searchParams.set('redirect', fullTarget);
     return redirectWithCookies(redirectUrl);
   }
 
   // Admin-only routes
-  const isAdminPath = request.nextUrl.pathname.startsWith('/admin');
+  const isAdminPath = pathname.startsWith('/admin');
   if (isAdminPath && user) {
-    // Check if user is admin
-    const { data: profile } = await supabase
+    const { data: profile } = (await supabase
       .from('users')
       .select('role')
       .eq('id', user.id)
-      .single();
+      .maybeSingle()) as { data: { role: string } | null };
 
     if (profile?.role !== 'admin') {
-      // Redirect non-admin users away from admin routes
-      return redirectWithCookies(new URL('/dashboard', request.url));
+      return redirectWithCookies(new URL('/dashboard', origin));
     }
   }
 
-  // Auth routes - redirect to dashboard if already logged in
-  const authPaths = ['/login', '/signup'];
-  const isAuthPath = authPaths.some(path =>
-    request.nextUrl.pathname.startsWith(path)
-  );
-
+  // Auth routes - redirect appropriately if already logged in
   if (isAuthPath && user) {
-    // Check user role to redirect appropriately
-    const { data: profile } = await supabase
+    const { data: profile } = (await supabase
       .from('users')
       .select('role')
       .eq('id', user.id)
-      .single();
+      .maybeSingle()) as { data: { role: string } | null };
 
-    if (profile?.role === 'admin') {
-      return redirectWithCookies(new URL('/admin/dashboard', request.url));
+    const isAdmin = profile?.role === 'admin';
+    const requestedRedirect = safeRedirectPath(
+      request.nextUrl.searchParams.get('redirect')
+    );
+
+    if (
+      requestedRedirect &&
+      (!requestedRedirect.startsWith('/admin') || isAdmin)
+    ) {
+      return redirectWithCookies(new URL(requestedRedirect, origin));
     }
-    return redirectWithCookies(new URL('/dashboard', request.url));
+
+    if (isAdmin) {
+      return redirectWithCookies(new URL('/admin/dashboard', origin));
+    }
+    return redirectWithCookies(new URL('/dashboard', origin));
   }
 
   return response;

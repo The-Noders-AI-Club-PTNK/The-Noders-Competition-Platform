@@ -6,6 +6,7 @@ import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import { ToastProvider } from '@/components/ui/Toast';
 import MotionProvider from '@/components/ui/MotionProvider';
+import AuthSessionSync from '@/components/auth/AuthSessionSync';
 import './globals.css';
 
 // Body and UI text — same family as thenodersptnk.com, with Vietnamese glyphs
@@ -57,6 +58,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           Skip to main content
         </a>
         <MotionProvider />
+        <AuthSessionSync />
         <ToastProvider>
           {/* The header shell paints immediately; the account area streams in once the session is read. */}
           <Suspense fallback={<Header user={null} invitations={0} adminPending={0} pending />}>

@@ -21,7 +21,7 @@ export async function createCompetition(formData: FormData) {
     .from('users')
     .select('role')
     .eq('id', user.id)
-    .single()) as { data: { role: string } | null };
+    .maybeSingle()) as { data: { role: string } | null };
 
   if (profile?.role !== 'admin') {
     return { error: 'Unauthorized - Admin access required' };

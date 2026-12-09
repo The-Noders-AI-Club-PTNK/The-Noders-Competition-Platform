@@ -1,5 +1,12 @@
 import { createClient } from '@/lib/supabase/server';
-import { slugifyCourseTitle, type CourseMaterials, type CourseStatus, type CourseTopicGroup } from '@/lib/data/courses';
+import {
+  slugifyCourseTitle,
+  type CourseAccessMode,
+  type CourseMaterials,
+  type CourseStatus,
+  type CourseTopicGroup,
+} from '@/lib/courses/types';
+import { isValidCourseEmail, normalizeCourseEmail } from '@/lib/courses/emails';
 
 export interface ParsedSessionInput {
   session_number: number;
@@ -20,6 +27,8 @@ export interface ParsedCourseInput {
   partner: string | null;
   kind: string;
   status: CourseStatus;
+  access_mode: CourseAccessMode;
+  authorized_emails: string[];
   description: string;
   audience: string;
   format: string;
@@ -43,7 +52,7 @@ export async function requireCourseAdmin() {
     .from('users')
     .select('role')
     .eq('id', user.id)
-    .single()) as { data: { role: string } | null };
+    .maybeSingle()) as { data: { role: string } | null };
   if (profile?.role !== 'admin') return { supabase: null, user: null, error: 'Unauthorized' as const };
   return { supabase, user, error: null };
 }
@@ -72,6 +81,7 @@ export function parseCourseFormData(formData: FormData): { data?: ParsedCourseIn
   const partner = (formData.get('partner') as string)?.trim() || null;
   const kind = (formData.get('kind') as string)?.trim() || 'Mini-course';
   const status = (formData.get('status') as string) || 'upcoming';
+  const accessMode = (formData.get('accessMode') as string) || 'public';
   const description = (formData.get('description') as string)?.trim() ?? '';
   const audience = (formData.get('audience') as string)?.trim() ?? '';
   const format = (formData.get('format') as string)?.trim() ?? '';
@@ -92,6 +102,39 @@ export function parseCourseFormData(formData: FormData): { data?: ParsedCourseIn
 
   if (status !== 'upcoming' && status !== 'open' && status !== 'ended') {
     return { error: 'Invalid course status' };
+  }
+
+  if (accessMode !== 'public' && accessMode !== 'restricted') {
+    return { error: 'Invalid course access mode' };
+  }
+
+  const authorizedEmails: string[] = [];
+  const seenEmails = new Set<string>();
+  const authorizedEmailsJson = formData.get('authorizedEmailsJson');
+  if (typeof authorizedEmailsJson === 'string' && authorizedEmailsJson.trim()) {
+    let parsedEmails: unknown;
+    try {
+      parsedEmails = JSON.parse(authorizedEmailsJson);
+    } catch {
+      return { error: 'Invalid authorized users data' };
+    }
+    if (!Array.isArray(parsedEmails)) {
+      return { error: 'Invalid authorized users payload' };
+    }
+    for (const rawEmail of parsedEmails) {
+      if (typeof rawEmail !== 'string') {
+        return { error: 'Authorized email entries must be strings' };
+      }
+      const normalized = normalizeCourseEmail(rawEmail);
+      if (!normalized) continue;
+      if (!isValidCourseEmail(normalized)) {
+        return { error: `Invalid authorized email address: ${rawEmail}` };
+      }
+      if (!seenEmails.has(normalized)) {
+        seenEmails.add(normalized);
+        authorizedEmails.push(normalized);
+      }
+    }
   }
 
   const coverUrlRes = optionalUrl(formData.get('coverImage'), 'Cover image URL');
@@ -181,6 +224,8 @@ export function parseCourseFormData(formData: FormData): { data?: ParsedCourseIn
       partner,
       kind,
       status,
+      access_mode: accessMode,
+      authorized_emails: authorizedEmails,
       description,
       audience,
       format,

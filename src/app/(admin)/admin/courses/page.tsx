@@ -1,8 +1,8 @@
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/server';
+import { Globe, Lock } from 'lucide-react';
 import { PageBand, BandFacts } from '@/components/ui/PageBand';
 import { buttonClasses } from '@/components/ui/Button';
-import { normalizeCourse } from '@/lib/data/courses';
+import { getAdminCourses } from '@/lib/data/courses';
 import DeleteCourseButton from './DeleteCourseButton';
 import { cn } from '@/lib/utils/cn';
 
@@ -18,16 +18,8 @@ const STATUS_STYLE = {
 } as const;
 
 export default async function AdminCoursesPage() {
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from('courses')
-    .select(
-      'id, slug, title, short_title, partner, kind, status, description, audience, format, when_label, ran_label, cover_image, cover_alt, slides_url, announcement_url, announcement_title, created_at, updated_at, course_sessions(id, course_id, session_number, title, goal, topics, session_date, pillar, tools, topic_groups, materials)'
-    )
-    .is('deleted_at', null)
-    .order('created_at', { ascending: false });
-
-  const courses = ((data ?? []) as any[]).map(normalizeCourse);
+  const courses = await getAdminCourses();
+  const restrictedCount = courses.filter((c) => c.access_mode === 'restricted').length;
   const totalSessions = courses.reduce((sum, c) => sum + c.sessions.length, 0);
   const totalMaterials = courses.reduce(
     (sum, c) =>
@@ -44,7 +36,7 @@ export default async function AdminCoursesPage() {
       <PageBand
         eyebrow="Admin"
         title="Courses"
-        description="Create courses, structure sessions, and attach slides, recordings, notes and Colab notebooks."
+        description="Create courses, manage access restrictions and authorized users, and attach slides, recordings, notes and Colab notebooks."
         aside={
           <Link
             href="/admin/courses/create"
@@ -57,7 +49,7 @@ export default async function AdminCoursesPage() {
         <BandFacts
           facts={[
             { value: courses.length, label: 'Courses' },
-            { value: courses.filter((c) => c.status !== 'ended').length, label: 'Open or upcoming', color: 'text-blue' },
+            { value: restrictedCount, label: 'Restricted', color: 'text-amber' },
             { value: totalSessions, label: 'Sessions', color: 'text-teal' },
             { value: totalMaterials, label: 'Learning materials' },
           ]}
@@ -81,6 +73,8 @@ export default async function AdminCoursesPage() {
                 (sum, s) => sum + Object.values(s.materials).filter(Boolean).length,
                 0
               );
+              const isRestricted = c.access_mode === 'restricted';
+
               return (
                 <li
                   key={c.id}
@@ -91,6 +85,26 @@ export default async function AdminCoursesPage() {
                       <span className={cn('inline-flex items-center gap-1.5 font-semibold', st.text)}>
                         <span className={cn('h-2 w-2 rounded-full', st.dot)} aria-hidden />
                         {st.label}
+                      </span>
+                      <span
+                        className={cn(
+                          'inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-semibold',
+                          isRestricted
+                            ? 'bg-amber-bg text-amber'
+                            : 'bg-teal-bg text-teal'
+                        )}
+                      >
+                        {isRestricted ? (
+                          <>
+                            <Lock className="h-3 w-3" aria-hidden />
+                            Restricted · {c.authorized_emails.length} authorized
+                          </>
+                        ) : (
+                          <>
+                            <Globe className="h-3 w-3" aria-hidden />
+                            Public access
+                          </>
+                        )}
                       </span>
                       <span className="text-text-muted">
                         {c.kind}

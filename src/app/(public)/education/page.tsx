@@ -1,11 +1,16 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { Metadata } from 'next';
+import { Lock } from 'lucide-react';
 import { PageBand } from '@/components/ui/PageBand';
 import { buttonClasses } from '@/components/ui/Button';
-import { getCourses, type Course } from '@/lib/data/courses';
+import { getCourses, getCurrentCourseViewer, type Course } from '@/lib/data/courses';
+import { WantAccessButton } from '@/components/education/WantAccessButton';
 import { CONTACT_INFO } from '@/lib/constants';
 import { cn } from '@/lib/utils/cn';
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 export const metadata: Metadata = {
   title: 'Education – The Noders Platform',
@@ -14,7 +19,7 @@ export const metadata: Metadata = {
 };
 
 export default async function EducationPage() {
-  const courses = await getCourses();
+  const [courses, viewer] = await Promise.all([getCourses(), getCurrentCourseViewer()]);
   const activeCourses = courses.filter((c) => c.status !== 'ended');
   const pastCourses = courses.filter((c) => c.status === 'ended');
   const nextCourse =
@@ -95,7 +100,12 @@ export default async function EducationPage() {
                   Courses
                 </h2>
                 {activeCourses.map((course) => (
-                  <CourseListing key={course.id} course={course} />
+                  <CourseListing
+                    key={course.id}
+                    course={course}
+                    isSignedIn={Boolean(viewer.userId)}
+                    userEmail={viewer.email}
+                  />
                 ))}
               </div>
             </section>
@@ -108,7 +118,12 @@ export default async function EducationPage() {
                   Past courses
                 </h2>
                 {pastCourses.map((course) => (
-                  <CourseListing key={course.id} course={course} />
+                  <CourseListing
+                    key={course.id}
+                    course={course}
+                    isSignedIn={Boolean(viewer.userId)}
+                    userEmail={viewer.email}
+                  />
                 ))}
               </div>
             </section>
@@ -140,8 +155,18 @@ export default async function EducationPage() {
   );
 }
 
-function CourseListing({ course }: { course: Course }) {
+function CourseListing({
+  course,
+  isSignedIn,
+  userEmail,
+}: {
+  course: Course;
+  isSignedIn: boolean;
+  userEmail: string | null;
+}) {
   const statusLabel = course.status === 'ended' ? 'Ended' : course.status === 'open' ? 'Open' : 'Upcoming';
+  const isRestricted = course.access_mode === 'restricted';
+  const isLocked = isRestricted && !course.has_access;
   const sessionHeading =
     course.status === 'ended'
       ? `What the ${course.sessions.length} ${course.sessions.length === 1 ? 'session' : 'sessions'} covered`
@@ -172,11 +197,24 @@ function CourseListing({ course }: { course: Course }) {
           </div>
 
           <div className="flex min-w-0 flex-[1_1_440px] flex-col gap-[18px]">
-            <p className="text-sm font-semibold text-blue">
-              {[course.kind, course.partner ? `with ${course.partner}` : null, statusLabel]
-                .filter(Boolean)
-                .join(' · ')}
-            </p>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <p className="text-sm font-semibold text-blue">
+                {[course.kind, course.partner ? `with ${course.partner}` : null, statusLabel]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+              {isRestricted && (
+                <span
+                  className={cn(
+                    'inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold',
+                    isLocked ? 'bg-amber-bg text-amber' : 'bg-teal-bg text-teal'
+                  )}
+                >
+                  <Lock className="h-3 w-3" aria-hidden />
+                  {isLocked ? 'Restricted access' : 'Authorized'}
+                </span>
+              )}
+            </div>
             <h3 className="text-2xl font-bold leading-[1.12] tracking-[-0.025em] text-text-primary sm:text-[34px]">
               <Link href={`/education/${course.slug}`} className="hover:text-blue">
                 {course.title}
@@ -197,11 +235,11 @@ function CourseListing({ course }: { course: Course }) {
                 <dd className="font-semibold text-text-primary">{course.when_label}</dd>
               </div>
             </dl>
-            <div className="flex flex-wrap gap-x-7 gap-y-2.5 text-[15px] font-semibold">
+            <div className="flex flex-wrap items-center gap-x-7 gap-y-2.5 text-[15px] font-semibold">
               <Link href={`/education/${course.slug}`} className="font-semibold text-blue hover:text-text-primary">
                 Course page →
               </Link>
-              {course.slides_url && (
+              {!isLocked && course.slides_url && (
                 <a
                   href={course.slides_url}
                   target="_blank"
@@ -210,6 +248,15 @@ function CourseListing({ course }: { course: Course }) {
                 >
                   All slides ↗
                 </a>
+              )}
+              {isLocked && (
+                <WantAccessButton
+                  variant="outline"
+                  courseTitle={course.title}
+                  courseSlug={course.slug}
+                  isSignedIn={isSignedIn}
+                  userEmail={userEmail}
+                />
               )}
             </div>
           </div>
@@ -222,30 +269,55 @@ function CourseListing({ course }: { course: Course }) {
             {sessionHeading}
           </h3>
           <p className="mb-6 text-[15px] text-text-tertiary">
-            Each session: concept first, then a hands-on notebook. Slides and recordings are on each session page.
+            {isLocked
+              ? 'This course is restricted. Preview the syllabus below — slides, recordings, notes, and notebooks are locked for unauthorized users.'
+              : 'Each session: concept first, then a hands-on notebook. Slides and recordings are on each session page.'}
           </p>
           <ol data-reveal-group className="border-b border-border-default">
             {course.sessions.map((s) => (
-              <li key={s.id} className="border-t border-border-default">
-                <Link
-                  href={`/education/${course.slug}/session/${s.session_number}`}
-                  className="group flex flex-wrap gap-x-10 gap-y-3 py-[26px]"
-                >
-                  <span className="flex-[0_0_110px] pt-1 font-mono text-[13px] text-blue">
-                    Session {String(s.session_number).padStart(2, '0')}
-                  </span>
-                  <div className="min-w-0 flex-[1_1_380px]">
-                    <div className="mb-1 text-[19px] font-bold tracking-[-0.01em] text-text-primary transition-colors group-hover:text-blue">
-                      {s.title}
-                    </div>
-                    <div className="text-[15px] text-text-tertiary">{s.goal}</div>
-                  </div>
-                  {s.topics.length > 0 && (
-                    <span className="min-w-0 flex-[1_1_300px] pt-[3px] text-sm text-text-muted">
-                      {s.topics.join(' · ')}
+              <li key={s.id} className={cn('border-t border-border-default', isLocked && 'opacity-65')}>
+                {isLocked ? (
+                  <div
+                    aria-disabled="true"
+                    className="flex cursor-not-allowed select-none flex-wrap gap-x-10 gap-y-3 py-[26px]"
+                  >
+                    <span className="flex-[0_0_110px] pt-1 font-mono text-[13px] text-text-disabled">
+                      Session {String(s.session_number).padStart(2, '0')}
                     </span>
-                  )}
-                </Link>
+                    <div className="min-w-0 flex-[1_1_380px]">
+                      <div className="mb-1 flex items-center gap-2 text-[19px] font-bold tracking-[-0.01em] text-text-tertiary">
+                        <span>{s.title}</span>
+                        <Lock className="h-4 w-4 shrink-0 text-text-disabled" aria-hidden />
+                      </div>
+                      <div className="text-[15px] text-text-muted">{s.goal}</div>
+                    </div>
+                    {s.topics.length > 0 && (
+                      <span className="min-w-0 flex-[1_1_300px] pt-[3px] text-sm text-text-disabled">
+                        {s.topics.join(' · ')}
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <Link
+                    href={`/education/${course.slug}/session/${s.session_number}`}
+                    className="group flex flex-wrap gap-x-10 gap-y-3 py-[26px]"
+                  >
+                    <span className="flex-[0_0_110px] pt-1 font-mono text-[13px] text-blue">
+                      Session {String(s.session_number).padStart(2, '0')}
+                    </span>
+                    <div className="min-w-0 flex-[1_1_380px]">
+                      <div className="mb-1 text-[19px] font-bold tracking-[-0.01em] text-text-primary transition-colors group-hover:text-blue">
+                        {s.title}
+                      </div>
+                      <div className="text-[15px] text-text-tertiary">{s.goal}</div>
+                    </div>
+                    {s.topics.length > 0 && (
+                      <span className="min-w-0 flex-[1_1_300px] pt-[3px] text-sm text-text-muted">
+                        {s.topics.join(' · ')}
+                      </span>
+                    )}
+                  </Link>
+                )}
               </li>
             ))}
           </ol>

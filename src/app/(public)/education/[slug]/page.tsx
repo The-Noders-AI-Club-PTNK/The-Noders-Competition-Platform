@@ -1,7 +1,10 @@
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { getCourseBySlug } from '@/lib/data/courses';
+import { getCourseBySlug, getCurrentCourseViewer } from '@/lib/data/courses';
 import { CourseDetail } from '@/components/education/CourseDetail';
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 export async function generateMetadata({
   params,
@@ -18,7 +21,17 @@ export async function generateMetadata({
 }
 
 export default async function CourseDetailPage({ params }: { params: { slug: string } }) {
-  const course = await getCourseBySlug(params.slug);
+  const [course, viewer] = await Promise.all([
+    getCourseBySlug(params.slug),
+    getCurrentCourseViewer(),
+  ]);
   if (!course) notFound();
-  return <CourseDetail course={course} />;
+
+  return (
+    <CourseDetail
+      course={course}
+      isSignedIn={Boolean(viewer.userId)}
+      userEmail={viewer.email}
+    />
+  );
 }

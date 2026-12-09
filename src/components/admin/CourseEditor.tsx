@@ -3,10 +3,11 @@
 import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Globe, Lock, Pencil, Plus, Trash2, UserPlus, Users, X } from 'lucide-react';
 import { buttonClasses } from '@/components/ui/Button';
 import { FormSection, Field, ChoiceCards, FormMessage, ShortTextField, field, area } from '@/components/admin/FormBits';
-import { slugifyCourseTitle, type CourseStatus } from '@/lib/data/courses';
+import { slugifyCourseTitle, type CourseAccessMode, type CourseStatus } from '@/lib/courses/types';
+import { isValidCourseEmail, normalizeCourseEmail, parseAuthorizedEmailsInput } from '@/lib/courses/emails';
 import { cn } from '@/lib/utils/cn';
 
 export interface CourseSessionDraft {
@@ -32,6 +33,8 @@ export interface CourseDraft {
   partner: string;
   kind: string;
   status: CourseStatus;
+  access_mode: CourseAccessMode;
+  authorized_emails: string[];
   description: string;
   audience: string;
   format: string;
@@ -69,6 +72,8 @@ export const EMPTY_COURSE: CourseDraft = {
   partner: '',
   kind: 'Mini-course',
   status: 'upcoming',
+  access_mode: 'public',
+  authorized_emails: [],
   description: '',
   audience: 'Grades 10–11',
   format: '4 × 90 min',
@@ -104,6 +109,16 @@ export default function CourseEditor({ mode, initial, save, below }: Props) {
   const [shortTitle, setShortTitle] = useState(initial.short_title);
   const [shortTouched, setShortTouched] = useState(mode === 'edit' || Boolean(initial.short_title));
   const [status, setStatus] = useState<CourseStatus>(initial.status);
+  const [accessMode, setAccessMode] = useState<CourseAccessMode>(initial.access_mode);
+  const [authorizedEmails, setAuthorizedEmails] = useState<string[]>(initial.authorized_emails);
+  const [singleEmailInput, setSingleEmailInput] = useState('');
+  const [bulkEmailsInput, setBulkEmailsInput] = useState('');
+  const [emailSearch, setEmailSearch] = useState('');
+  const [editingEmail, setEditingEmail] = useState<string | null>(null);
+  const [editingEmailDraft, setEditingEmailDraft] = useState('');
+  const [emailFeedback, setEmailFeedback] = useState<{ error?: string; ok?: string }>({});
+  const [confirmClearEmails, setConfirmClearEmails] = useState(false);
+
   const [sessions, setSessions] = useState<CourseSessionDraft[]>(
     initial.sessions.length > 0 ? initial.sessions : [createEmptySession(0)]
   );
@@ -111,6 +126,107 @@ export default function CourseEditor({ mode, initial, save, below }: Props) {
   const [error, setError] = useState('');
 
   const effectiveSlug = slugTouched ? slug : slugifyCourseTitle(title);
+
+  function handleAddSingleEmail() {
+    setEmailFeedback({});
+    setConfirmClearEmails(false);
+    const normalized = normalizeCourseEmail(singleEmailInput);
+    if (!normalized) {
+      setEmailFeedback({ error: 'Enter an email address to authorize.' });
+      return;
+    }
+    if (!isValidCourseEmail(normalized)) {
+      setEmailFeedback({ error: `"${singleEmailInput.trim()}" is not a valid email address.` });
+      return;
+    }
+    if (authorizedEmails.includes(normalized)) {
+      setEmailFeedback({ error: `${normalized} is already on the authorized list.` });
+      return;
+    }
+    setAuthorizedEmails((prev) => [...prev, normalized]);
+    setSingleEmailInput('');
+    setEmailFeedback({ ok: `Added ${normalized}. Save changes to apply.` });
+  }
+
+  function handleBulkPasteEmails() {
+    setEmailFeedback({});
+    setConfirmClearEmails(false);
+    if (!bulkEmailsInput.trim()) {
+      setEmailFeedback({ error: 'Paste one or more email addresses separated by commas or new lines.' });
+      return;
+    }
+    const parsed = parseAuthorizedEmailsInput(bulkEmailsInput, authorizedEmails);
+    if (parsed.valid.length === 0 && parsed.invalid.length === 0 && parsed.duplicates.length > 0) {
+      setEmailFeedback({ error: 'All pasted email addresses are already authorized.' });
+      return;
+    }
+    if (parsed.valid.length === 0 && parsed.invalid.length > 0) {
+      setEmailFeedback({
+        error: `No valid emails found. Invalid entries: ${parsed.invalid.slice(0, 5).join(', ')}${parsed.invalid.length > 5 ? '…' : ''}`,
+      });
+      return;
+    }
+
+    setAuthorizedEmails((prev) => [...prev, ...parsed.valid]);
+    setBulkEmailsInput('');
+
+    const parts = [`Added ${parsed.valid.length} ${parsed.valid.length === 1 ? 'email' : 'emails'}`];
+    if (parsed.duplicates.length > 0) {
+      parts.push(`${parsed.duplicates.length} duplicate${parsed.duplicates.length === 1 ? '' : 's'} skipped`);
+    }
+    if (parsed.invalid.length > 0) {
+      parts.push(
+        `${parsed.invalid.length} invalid skipped (${parsed.invalid.slice(0, 3).join(', ')}${parsed.invalid.length > 3 ? '…' : ''})`
+      );
+    }
+    setEmailFeedback({ ok: `${parts.join(' · ')}. Save changes to apply.` });
+  }
+
+  function handleStartEditEmail(email: string) {
+    setEmailFeedback({});
+    setConfirmClearEmails(false);
+    setEditingEmail(email);
+    setEditingEmailDraft(email);
+  }
+
+  function handleSaveEditEmail(originalEmail: string) {
+    setEmailFeedback({});
+    const normalized = normalizeCourseEmail(editingEmailDraft);
+    if (!normalized || !isValidCourseEmail(normalized)) {
+      setEmailFeedback({ error: `"${editingEmailDraft.trim()}" is not a valid email address.` });
+      return;
+    }
+    if (normalized !== originalEmail && authorizedEmails.includes(normalized)) {
+      setEmailFeedback({ error: `${normalized} is already in the authorized list.` });
+      return;
+    }
+    setAuthorizedEmails((prev) => prev.map((e) => (e === originalEmail ? normalized : e)));
+    setEditingEmail(null);
+    setEditingEmailDraft('');
+    setEmailFeedback({ ok: `Updated ${normalized}. Save changes to apply.` });
+  }
+
+  function handleRemoveEmail(email: string) {
+    setEmailFeedback({});
+    setConfirmClearEmails(false);
+    if (editingEmail === email) {
+      setEditingEmail(null);
+      setEditingEmailDraft('');
+    }
+    setAuthorizedEmails((prev) => prev.filter((e) => e !== email));
+  }
+
+  function handleClearAllEmails() {
+    if (!confirmClearEmails) {
+      setConfirmClearEmails(true);
+      return;
+    }
+    setAuthorizedEmails([]);
+    setEditingEmail(null);
+    setEditingEmailDraft('');
+    setConfirmClearEmails(false);
+    setEmailFeedback({ ok: 'Cleared authorized users list. Save changes to apply.' });
+  }
 
   function handleTitleChange(val: string) {
     setTitle(val);
@@ -186,6 +302,8 @@ export default function CourseEditor({ mode, initial, save, below }: Props) {
     const fd = new FormData(e.currentTarget);
     fd.set('slug', effectiveSlug);
     fd.set('status', status);
+    fd.set('accessMode', accessMode);
+    fd.set('authorizedEmailsJson', JSON.stringify(authorizedEmails));
 
     const coverFile = fd.get('coverFile');
     if (coverFile instanceof File && coverFile.size === 0) {
@@ -239,6 +357,10 @@ export default function CourseEditor({ mode, initial, save, below }: Props) {
       [s.slides, s.video, s.notes, s.notebook].filter((v) => v.trim().length > 0).length,
     0
   );
+
+  const filteredEmails = emailSearch.trim()
+    ? authorizedEmails.filter((email) => email.includes(normalizeCourseEmail(emailSearch)))
+    : authorizedEmails;
 
   return (
     <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-10">
@@ -355,7 +477,273 @@ export default function CourseEditor({ mode, initial, save, below }: Props) {
             </Field>
           </FormSection>
 
-          <FormSection n={2} title="Logistics & cover" tone="violet">
+          <FormSection
+            n={2}
+            title="Access & permissions"
+            sub="Control whether anyone can open materials or only explicitly authorized email addresses."
+            tone="amber"
+          >
+            <Field label="Course access mode">
+              <ChoiceCards
+                name="accessMode"
+                value={accessMode}
+                onChange={(val) => {
+                  setAccessMode(val);
+                  setEmailFeedback({});
+                }}
+                columns={2}
+                options={[
+                  {
+                    value: 'public',
+                    label: 'Public / Full Access',
+                    sub: 'All visitors and users can open all course materials',
+                  },
+                  {
+                    value: 'restricted',
+                    label: 'Private / Restricted Access',
+                    sub: 'Only authorized emails (and admins) can access materials',
+                  },
+                ]}
+              />
+            </Field>
+
+            {accessMode === 'public' ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-default bg-bg-elevated px-4 py-3.5 text-sm text-text-secondary">
+                <span className="inline-flex items-center gap-2">
+                  <Globe className="h-4 w-4 text-teal" aria-hidden />
+                  Everyone can view the course syllabus and open all slides, recordings, notes, and notebooks.
+                </span>
+                {authorizedEmails.length > 0 && (
+                  <span className="font-mono text-xs text-text-muted">
+                    {authorizedEmails.length} saved email{authorizedEmails.length === 1 ? '' : 's'} preserved
+                  </span>
+                )}
+              </div>
+            ) : (
+              <div className="flex flex-col gap-5 rounded-2xl border border-amber/30 bg-bg-elevated p-4 sm:p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-default pb-3.5">
+                  <div>
+                    <h3 className="flex items-center gap-2 text-base font-bold text-text-primary">
+                      <Lock className="h-4 w-4 text-amber" aria-hidden />
+                      Authorized users ({authorizedEmails.length})
+                    </h3>
+                    <p className="mt-1 text-sm text-text-tertiary">
+                      Unauthorized visitors still see the Sessions &amp; Materials table of contents, with all links locked and protected on the server.
+                      You can authorize emails before or after users register an account.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Add single email */}
+                <div className="flex flex-col gap-2">
+                  <label htmlFor="authorized-single-email" className="text-sm font-semibold">
+                    Add authorized email
+                  </label>
+                  <div className="flex flex-col gap-2.5 sm:flex-row">
+                    <input
+                      id="authorized-single-email"
+                      type="email"
+                      value={singleEmailInput}
+                      onChange={(e) => setSingleEmailInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddSingleEmail();
+                        }
+                      }}
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      className={cn(field, 'flex-1 font-mono text-sm')}
+                      placeholder="student@example.com"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddSingleEmail}
+                      className={buttonClasses({ variant: 'secondary', className: 'shrink-0' })}
+                    >
+                      <UserPlus className="h-4 w-4" aria-hidden />
+                      Add email
+                    </button>
+                  </div>
+                </div>
+
+                {/* Bulk paste */}
+                <div className="flex flex-col gap-2">
+                  <label htmlFor="authorized-bulk-emails" className="text-sm font-semibold">
+                    Bulk paste email list
+                  </label>
+                  <textarea
+                    id="authorized-bulk-emails"
+                    value={bulkEmailsInput}
+                    onChange={(e) => setBulkEmailsInput(e.target.value)}
+                    rows={3}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    className={cn(area, 'font-mono text-sm')}
+                    placeholder={'Paste multiple emails separated by new lines, commas, or spaces\nalice@example.com, bob@example.com\ncharlie@example.com'}
+                  />
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs text-text-muted">
+                      Duplicates and letter casing are normalized automatically.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleBulkPasteEmails}
+                      className={buttonClasses({ variant: 'outline', size: 'sm' })}
+                    >
+                      <Users className="h-4 w-4" aria-hidden />
+                      Add pasted emails
+                    </button>
+                  </div>
+                </div>
+
+                <FormMessage error={emailFeedback.error} ok={emailFeedback.ok} />
+
+                {/* Authorized email list */}
+                <div className="flex flex-col gap-3 border-t border-border-default pt-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-text-secondary">
+                      Authorized list ({authorizedEmails.length})
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {authorizedEmails.length > 5 && (
+                        <input
+                          type="search"
+                          value={emailSearch}
+                          onChange={(e) => setEmailSearch(e.target.value)}
+                          placeholder="Filter emails…"
+                          aria-label="Filter authorized emails"
+                          className="h-9 rounded-lg border border-border-subtle bg-bg-surface px-3 text-sm text-text-primary placeholder:text-text-muted focus:border-blue focus:outline-none"
+                        />
+                      )}
+                      {authorizedEmails.length > 0 && (
+                        confirmClearEmails ? (
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={handleClearAllEmails}
+                              className="rounded-lg bg-error/15 px-3 py-1.5 text-xs font-semibold text-error hover:bg-error/25"
+                            >
+                              Confirm clear all
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmClearEmails(false)}
+                              className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-text-muted hover:text-text-primary"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={handleClearAllEmails}
+                            className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-error hover:bg-error/10"
+                          >
+                            Clear all
+                          </button>
+                        )
+                      )}
+                    </div>
+                  </div>
+
+                  {authorizedEmails.length === 0 ? (
+                    <p className="rounded-xl border border-dashed border-border-default bg-bg-surface px-4 py-4 text-sm text-text-muted">
+                      No authorized users added yet. Only admins will be able to access this course&apos;s materials until you add emails above.
+                    </p>
+                  ) : filteredEmails.length === 0 ? (
+                    <p className="rounded-xl bg-bg-surface px-4 py-3 text-sm text-text-muted">
+                      No authorized emails match &ldquo;{emailSearch}&rdquo;.
+                    </p>
+                  ) : (
+                    <ul className="flex max-h-[320px] flex-col gap-2 overflow-y-auto pr-1">
+                      {filteredEmails.map((email) => {
+                        const isEditing = editingEmail === email;
+                        return (
+                          <li
+                            key={email}
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-default bg-bg-surface px-3.5 py-2.5"
+                          >
+                            {isEditing ? (
+                              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                                <input
+                                  type="email"
+                                  value={editingEmailDraft}
+                                  onChange={(e) => setEditingEmailDraft(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      handleSaveEditEmail(email);
+                                    } else if (e.key === 'Escape') {
+                                      e.preventDefault();
+                                      setEditingEmail(null);
+                                      setEditingEmailDraft('');
+                                    }
+                                  }}
+                                  autoFocus
+                                  aria-label={`Edit email ${email}`}
+                                  className="h-9 min-w-[200px] flex-1 rounded-lg border border-blue bg-bg-elevated px-3 font-mono text-sm text-text-primary focus:outline-none"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => handleSaveEditEmail(email)}
+                                  className="inline-flex h-9 items-center gap-1 rounded-lg bg-teal-bg px-3 text-xs font-semibold text-teal hover:bg-teal/20"
+                                >
+                                  <Check className="h-3.5 w-3.5" aria-hidden />
+                                  Save
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingEmail(null);
+                                    setEditingEmailDraft('');
+                                  }}
+                                  className="inline-flex h-9 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-text-muted hover:text-text-primary"
+                                >
+                                  <X className="h-3.5 w-3.5" aria-hidden />
+                                  Cancel
+                                </button>
+                              </div>
+                            ) : (
+                              <>
+                                <span className="min-w-0 flex-1 truncate font-mono text-sm text-text-primary">
+                                  {email}
+                                </span>
+                                <div className="flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleStartEditEmail(email)}
+                                    aria-label={`Edit ${email}`}
+                                    className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-text-secondary hover:bg-bg-elevated hover:text-text-primary"
+                                  >
+                                    <Pencil className="h-3.5 w-3.5" aria-hidden />
+                                    Edit
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemoveEmail(email)}
+                                    aria-label={`Remove ${email}`}
+                                    className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-error hover:bg-error/10"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                                    Remove
+                                  </button>
+                                </div>
+                              </>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            )}
+          </FormSection>
+
+          <FormSection n={3} title="Logistics & cover" tone="violet">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Target audience" htmlFor="audience" required>
                 <input
@@ -473,7 +861,7 @@ export default function CourseEditor({ mode, initial, save, below }: Props) {
           </FormSection>
 
           <FormSection
-            n={3}
+            n={4}
             title="Sessions & learning materials"
             sub="Each session displays its recording, slides, notes and Colab notebook on the course and session pages."
             tone="teal"
@@ -731,6 +1119,12 @@ export default function CourseEditor({ mode, initial, save, below }: Props) {
           </span>
           <ul className="flex flex-col gap-1.5 text-[15px] text-navy-text">
             <li>Status: {status === 'open' ? 'Open' : status === 'upcoming' ? 'Upcoming' : 'Ended'}</li>
+            <li>
+              Access:{' '}
+              {accessMode === 'restricted'
+                ? `Restricted (${authorizedEmails.length} authorized)`
+                : 'Public / Full'}
+            </li>
             <li>
               {sessions.length} {sessions.length === 1 ? 'session' : 'sessions'}
             </li>

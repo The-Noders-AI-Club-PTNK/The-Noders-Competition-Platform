@@ -19,12 +19,31 @@ export default async function ProfilePage() {
   } = await supabase.auth.getUser();
   if (!user) redirect('/login?redirect=/profile');
 
-  const [{ data: profile }, teams, { count: subs }, { count: practiced }] = await Promise.all([
-    supabase.from('users').select('full_name, bio, role, created_at').eq('id', user.id).maybeSingle() as unknown as Promise<{ data: { full_name: string | null; bio: string | null; role: string; created_at: string } | null }>,
+  const [{ data: initialProfile, error: profileError }, teams, { count: subs }, { count: practiced }] = await Promise.all([
+    supabase.from('users').select('full_name, bio, role, created_at').eq('id', user.id).maybeSingle() as unknown as Promise<{
+      data: { full_name: string | null; bio: string | null; role: string; created_at: string } | null;
+      error: unknown;
+    }>,
     getMyTeams(supabase, user.id),
     supabase.from('submissions').select('id', { count: 'exact', head: true }).eq('submitted_by', user.id),
     supabase.from('practice_submissions').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('validation_status', 'valid').eq('is_best_score', true),
   ]);
+
+  let profile = initialProfile;
+  if (!profile && !profileError && user.email) {
+    const { data: inserted } = (await (supabase.from('users') as any)
+      .insert({
+        id: user.id,
+        email: user.email.toLowerCase(),
+        role: 'user',
+        full_name: user.user_metadata?.full_name || null,
+        avatar_url: user.user_metadata?.avatar_url || null,
+      })
+      .select('full_name, bio, role, created_at')
+      .maybeSingle()) as { data: { full_name: string | null; bio: string | null; role: string; created_at: string } | null };
+    profile = inserted;
+  }
+
   const regs = await getMyRegistrations(
     supabase,
     user.id,

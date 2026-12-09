@@ -21,7 +21,7 @@ export async function deleteCompetition(competitionId: string) {
     .from('users')
     .select('role')
     .eq('id', user.id)
-    .single()) as { data: { role: string } | null; error: any };
+    .maybeSingle()) as { data: { role: string } | null; error: any };
 
   if (profileError) {
     return { error: `Profile fetch error: ${profileError.message}` };

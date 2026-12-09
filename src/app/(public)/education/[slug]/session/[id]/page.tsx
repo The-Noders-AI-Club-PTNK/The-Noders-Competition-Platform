@@ -1,7 +1,11 @@
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { getCourseBySlug } from '@/lib/data/courses';
+import { getCourseBySlug, getCurrentCourseViewer } from '@/lib/data/courses';
 import { SessionPlayer } from '@/components/education/SessionPlayer';
+import { RestrictedSessionView } from '@/components/education/RestrictedSessionView';
+
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 export async function generateMetadata({
   params,
@@ -11,6 +15,13 @@ export async function generateMetadata({
   const course = await getCourseBySlug(params.slug);
   const session = course?.sessions.find((s) => String(s.session_number) === params.id);
   if (!course || !session) return { title: 'Session not found – The Noders Platform' };
+
+  if (course.access_mode === 'restricted' && !course.has_access) {
+    return {
+      title: `Restricted Session — ${course.short_title}`,
+      description: 'Access to this course session is restricted to authorized users.',
+    };
+  }
 
   return {
     title: `Session ${session.session_number}: ${session.title} — ${course.short_title}`,
@@ -23,9 +34,28 @@ export default async function SessionDetailPage({
 }: {
   params: { slug: string; id: string };
 }) {
-  const course = await getCourseBySlug(params.slug);
+  const [course, viewer] = await Promise.all([
+    getCourseBySlug(params.slug),
+    getCurrentCourseViewer(),
+  ]);
   const session = course?.sessions.find((s) => String(s.session_number) === params.id);
   if (!course || !session) notFound();
+
+  if (course.access_mode === 'restricted' && !course.has_access) {
+    return (
+      <RestrictedSessionView
+        courseSlug={course.slug}
+        courseTitle={course.title}
+        courseShortTitle={course.short_title}
+        sessionNumber={session.session_number}
+        sessionTitle={session.title}
+        sessionDate={session.session_date}
+        sessionCount={course.sessions.length}
+        isSignedIn={Boolean(viewer.userId)}
+        userEmail={viewer.email}
+      />
+    );
+  }
 
   return <SessionPlayer course={course} session={session} />;
 }

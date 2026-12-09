@@ -7,7 +7,7 @@ import { X } from 'lucide-react';
 import { Avatar } from '@/components/ui/Avatar';
 import { PRODUCTION_DOMAINS } from '@/lib/constants';
 import { cn } from '@/lib/utils/cn';
-import { isActivePath, type HeaderUser, type NavItem } from './Header';
+import { isActivePath, shouldDisablePrefetch, type HeaderUser, type NavItem } from './Header';
 
 interface MobileMenuProps {
   isOpen: boolean;
@@ -67,6 +67,7 @@ export default function MobileMenu({ isOpen, onClose, user, nav, inAdmin, invita
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={shouldDisablePrefetch(item.href, item.external) ? false : undefined}
                 onClick={onClose}
                 {...(item.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
                 aria-current={active ? 'page' : undefined}
@@ -128,10 +129,10 @@ export default function MobileMenu({ isOpen, onClose, user, nav, inAdmin, invita
             </button>
           ) : (
             <>
-              <Link href="/signup" onClick={onClose} className="inline-flex min-h-[48px] items-center justify-center rounded-lg bg-text-primary font-semibold text-bg-primary">
+              <Link href="/signup" prefetch={false} onClick={onClose} className="inline-flex min-h-[48px] items-center justify-center rounded-lg bg-text-primary font-semibold text-bg-primary">
                 Create account
               </Link>
-              <Link href="/login" onClick={onClose} className="inline-flex min-h-[48px] items-center justify-center rounded-lg border border-border-subtle font-semibold text-text-primary">
+              <Link href="/login" prefetch={false} onClick={onClose} className="inline-flex min-h-[48px] items-center justify-center rounded-lg border border-border-subtle font-semibold text-text-primary">
                 Sign in
               </Link>
             </>
@@ -146,6 +147,7 @@ function SheetLink({ href, children, onClick, external }: { href: string; childr
   return (
     <Link
       href={href}
+      prefetch={shouldDisablePrefetch(href, external) ? false : undefined}
       onClick={onClick}
       {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
       className="flex min-h-[46px] items-center rounded-lg px-2.5 text-[15px] text-text-secondary hover:bg-white/[0.05] hover:text-white"

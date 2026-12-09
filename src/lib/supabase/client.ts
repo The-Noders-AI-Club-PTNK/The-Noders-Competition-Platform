@@ -1,5 +1,6 @@
 import { createBrowserClient } from '@supabase/ssr';
 import type { Database } from '@/types/database.types';
+import { getBrowserCookieOptions } from './cookies';
 import { createMockSupabaseClient, hasSupabaseEnv } from './mock';
 
 type BrowserSupabaseClient = ReturnType<typeof createBrowserClient<Database>>;
@@ -15,13 +16,26 @@ export function createClient(): BrowserSupabaseClient {
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
       {
+        cookieOptions: getBrowserCookieOptions(),
         auth: {
-          lock: async (name, _acquireTimeout, fn) => {
+          lock: async (name, acquireTimeout, fn) => {
             if (typeof navigator !== 'undefined' && navigator?.locks) {
+              const controller = new AbortController();
+              const timeoutMs =
+                typeof acquireTimeout === 'number' && acquireTimeout > 0
+                  ? acquireTimeout
+                  : 5000;
+              const timer = setTimeout(() => controller.abort(), timeoutMs);
               try {
-                return await navigator.locks.request(name, fn);
+                return await navigator.locks.request(
+                  name,
+                  { signal: controller.signal },
+                  fn
+                );
               } catch {
                 return await fn();
+              } finally {
+                clearTimeout(timer);
               }
             }
             return await fn();

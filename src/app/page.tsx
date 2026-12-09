@@ -459,14 +459,19 @@ function YourThings({ mine, problems }: { mine: MyThings; problems: PracticeSumm
       <SectionHead
         title="Your activity"
         action={
-          <Link href="/dashboard" className="link text-[15px]">
+          <Link href="/dashboard" prefetch={false} className="link text-[15px]">
             Dashboard →
           </Link>
         }
       />
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {cards.map((c) => (
-          <Link key={c.label} href={c.href} className={cn('lift flex flex-col gap-1 rounded-2xl p-6 text-text-primary', c.bg)}>
+          <Link
+            key={c.label}
+            href={c.href}
+            prefetch={c.href === '/teams' || c.href === '/dashboard' ? false : undefined}
+            className={cn('lift flex flex-col gap-1 rounded-2xl p-6 text-text-primary', c.bg)}
+          >
             <span className={cn('text-[13px] font-semibold', c.color)}>{c.label}</span>
             <span className="text-lg font-bold leading-snug">{c.value}</span>
             <span className="text-sm text-text-tertiary">{c.note}</span>
@@ -484,7 +489,7 @@ function FirstTime() {
         <h2 className="h-section">First time here?</h2>
         <p className="mt-4 max-w-[440px] text-[17px] text-text-secondary">Start with a practice problem; there is no deadline.</p>
         <div className="mt-7 flex flex-wrap gap-3">
-          <Link href="/signup" className={buttonClasses({ variant: 'accent', tone: 'violet', size: 'lg' })}>
+          <Link href="/signup" prefetch={false} className={buttonClasses({ variant: 'accent', tone: 'violet', size: 'lg' })}>
             Create account
           </Link>
           <Link href="/guide" className={buttonClasses({ variant: 'outline', size: 'lg' })}>

@@ -1,6 +1,13 @@
+import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import type { EmailOtpType } from '@supabase/supabase-js';
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import {
+  isHttpsRequest,
+  mergeAuthCookieOptions,
+  resolveRequestOrigin,
+} from '@/lib/supabase/cookies';
+import { createMockSupabaseClient, hasSupabaseEnv } from '@/lib/supabase/mock';
+import type { Database } from '@/types/database.types';
 
 const VALID_OTP_TYPES = new Set<EmailOtpType>([
   'signup',
@@ -15,8 +22,20 @@ function safePath(value: string | null): string | null {
   return value && value.startsWith('/') && !value.startsWith('//') ? value : null;
 }
 
-function redirectToLoginError(origin: string, message: string) {
-  return NextResponse.redirect(new URL(`/login?error=${encodeURIComponent(message)}`, origin));
+function redirectWithCookies(
+  url: URL,
+  cookiesToSet: { name: string; value: string; options: CookieOptions }[],
+  isHttps: boolean
+) {
+  const response = NextResponse.redirect(url);
+  cookiesToSet.forEach(({ name, value, options }) => {
+    response.cookies.set(name, value, mergeAuthCookieOptions(options, isHttps));
+  });
+  response.headers.set(
+    'Cache-Control',
+    'private, no-store, no-cache, max-age=0, must-revalidate'
+  );
+  return response;
 }
 
 function mapTokenError(errorCode: string | null, message?: string): string {
@@ -27,7 +46,7 @@ function mapTokenError(errorCode: string | null, message?: string): string {
 }
 
 async function resolveDestination(
-  supabase: Awaited<ReturnType<typeof createClient>>,
+  supabase: ReturnType<typeof createServerClient<Database>>,
   userId: string,
   explicitNext: string | null,
   isRecovery: boolean
@@ -46,6 +65,13 @@ async function resolveDestination(
 
 export async function GET(request: NextRequest) {
   const requestUrl = new URL(request.url);
+  const origin = resolveRequestOrigin(
+    request.headers,
+    requestUrl.origin,
+    requestUrl.protocol
+  );
+  const isHttps = isHttpsRequest(request.headers, requestUrl.protocol);
+
   const code = requestUrl.searchParams.get('code');
   const tokenHash = requestUrl.searchParams.get('token_hash');
   const rawType = requestUrl.searchParams.get('type');
@@ -54,14 +80,44 @@ export async function GET(request: NextRequest) {
   const errorDescription = requestUrl.searchParams.get('error_description');
   const explicitNext = safePath(requestUrl.searchParams.get('next'));
 
+  const pendingCookies: { name: string; value: string; options: CookieOptions }[] = [];
+
   if (errorParam || errorCode) {
-    return redirectToLoginError(
-      requestUrl.origin,
-      mapTokenError(errorCode, errorDescription ?? undefined)
+    return redirectWithCookies(
+      new URL(
+        `/login?error=${encodeURIComponent(mapTokenError(errorCode, errorDescription ?? undefined))}`,
+        origin
+      ),
+      pendingCookies,
+      isHttps
     );
   }
 
-  const supabase = await createClient();
+  const supabase = hasSupabaseEnv()
+    ? createServerClient<Database>(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+        {
+          cookies: {
+            getAll() {
+              return request.cookies.getAll();
+            },
+            setAll(cookiesToSet) {
+              cookiesToSet.forEach((c) => {
+                pendingCookies.push(c);
+                if (c.value === '' || c.options?.maxAge === 0) {
+                  request.cookies.delete(c.name);
+                } else {
+                  request.cookies.set(c.name, c.value);
+                }
+              });
+            },
+          },
+        }
+      )
+    : (createMockSupabaseClient<Database>() as unknown as ReturnType<
+        typeof createServerClient<Database>
+      >);
 
   try {
     // 1. Token-hash OTP flow (works for signup, resend, and recovery across browsers/devices)
@@ -74,9 +130,13 @@ export async function GET(request: NextRequest) {
 
       if (error || !data.session) {
         console.error('Error verifying OTP token_hash:', error);
-        return redirectToLoginError(
-          requestUrl.origin,
-          mapTokenError(error?.code ?? null, error?.message)
+        return redirectWithCookies(
+          new URL(
+            `/login?error=${encodeURIComponent(mapTokenError(error?.code ?? null, error?.message))}`,
+            origin
+          ),
+          pendingCookies,
+          isHttps
         );
       }
 
@@ -86,7 +146,11 @@ export async function GET(request: NextRequest) {
         explicitNext,
         otpType === 'recovery'
       );
-      return NextResponse.redirect(new URL(destination, requestUrl.origin));
+      return redirectWithCookies(
+        new URL(destination, origin),
+        pendingCookies,
+        isHttps
+      );
     }
 
     // 2. PKCE code exchange flow (signUp / resetPasswordForEmail with {{ .ConfirmationURL }})
@@ -95,9 +159,13 @@ export async function GET(request: NextRequest) {
 
       if (error || !data.session) {
         console.error('Error exchanging code for session:', error);
-        return redirectToLoginError(
-          requestUrl.origin,
-          mapTokenError(error?.code ?? null, error?.message)
+        return redirectWithCookies(
+          new URL(
+            `/login?error=${encodeURIComponent(mapTokenError(error?.code ?? null, error?.message))}`,
+            origin
+          ),
+          pendingCookies,
+          isHttps
         );
       }
 
@@ -108,12 +176,30 @@ export async function GET(request: NextRequest) {
         explicitNext,
         redirectType === 'PASSWORD_RECOVERY'
       );
-      return NextResponse.redirect(new URL(destination, requestUrl.origin));
+      return redirectWithCookies(
+        new URL(destination, origin),
+        pendingCookies,
+        isHttps
+      );
     }
   } catch (err) {
     console.error('Unexpected error during auth confirmation:', err);
-    return redirectToLoginError(requestUrl.origin, 'An unexpected error occurred.');
+    return redirectWithCookies(
+      new URL(
+        `/login?error=${encodeURIComponent('An unexpected error occurred.')}`,
+        origin
+      ),
+      pendingCookies,
+      isHttps
+    );
   }
 
-  return redirectToLoginError(requestUrl.origin, 'Invalid verification link.');
+  return redirectWithCookies(
+    new URL(
+      `/login?error=${encodeURIComponent('Invalid verification link.')}`,
+      origin
+    ),
+    pendingCookies,
+    isHttps
+  );
 }

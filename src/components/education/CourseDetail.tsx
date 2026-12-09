@@ -1,7 +1,10 @@
 import Link from 'next/link';
+import { Lock } from 'lucide-react';
 import type { Course, CourseSession } from '@/lib/data/courses';
 import { CONTACT_INFO } from '@/lib/constants';
 import { buttonClasses } from '@/components/ui/Button';
+import { cn } from '@/lib/utils/cn';
+import { WantAccessButton } from './WantAccessButton';
 
 const MATERIALS: { key: keyof CourseSession['materials']; label: string; icon: string }[] = [
   { key: 'slides', label: 'Slides', icon: '▭' },
@@ -10,17 +13,32 @@ const MATERIALS: { key: keyof CourseSession['materials']; label: string; icon: s
   { key: 'notebook', label: 'Notebook', icon: '{}' },
 ];
 
+interface CourseDetailProps {
+  course: Course;
+  isSignedIn?: boolean;
+  userEmail?: string | null;
+}
+
 /**
  * Course hub matching The-Noders-PTNK's CourseDetail layout: navy hero band with
  * course structure strip, session-by-session materials list, sticky study aside,
- * and bottom CTA panel.
+ * and bottom CTA panel. Enforces locked/greyed-out TOC and "Want Access?" flow
+ * when the course is restricted and the viewer is unauthorized.
  */
-export function CourseDetail({ course }: { course: Course }) {
+export function CourseDetail({
+  course,
+  isSignedIn = false,
+  userEmail = null,
+}: CourseDetailProps) {
   const sessions = course.sessions;
   const firstSession = sessions[0];
-  const recordings = sessions.filter((s) => s.materials.video).length;
-  const slidesCount = sessions.filter((s) => s.materials.slides).length;
-  const notebooks = sessions.filter((s) => s.materials.notebook).length;
+  const isRestricted = course.access_mode === 'restricted';
+  const isLocked = isRestricted && !course.has_access;
+
+  const recordings = sessions.filter((s) => s.available_materials.video).length;
+  const slidesCount = sessions.filter((s) => s.available_materials.slides).length;
+  const notebooks = sessions.filter((s) => s.available_materials.notebook).length;
+
   const statusLine =
     course.status === 'ended'
       ? `Completed ${course.when_label}`
@@ -50,9 +68,17 @@ export function CourseDetail({ course }: { course: Course }) {
 
           <div className="flex flex-wrap items-end gap-x-[72px] gap-y-10">
             <div className="min-w-0 flex-[1_1_520px]">
-              <p className="mb-3.5 text-[15px] text-navy-text">
-                {course.kind} · The Noders{course.partner ? ` × ${course.partner}` : ''} · {statusLine}
-              </p>
+              <div className="mb-3.5 flex flex-wrap items-center gap-2.5 text-[15px] text-navy-text">
+                <span>
+                  {course.kind} · The Noders{course.partner ? ` × ${course.partner}` : ''} · {statusLine}
+                </span>
+                {isRestricted && (
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-white/25 bg-white/10 px-2.5 py-0.5 text-xs font-semibold text-white">
+                    <Lock className="h-3.5 w-3.5" aria-hidden />
+                    {isLocked ? 'Restricted access' : 'Authorized access'}
+                  </span>
+                )}
+              </div>
               <h1 className="mb-[18px] text-[32px] font-bold leading-[1.06] tracking-[-0.03em] sm:text-[40px] lg:text-[50px]">
                 {course.title}
               </h1>
@@ -60,14 +86,36 @@ export function CourseDetail({ course }: { course: Course }) {
                 {sessions.length > 0
                   ? `${sessions.length} ${sessions.length === 1 ? 'session' : 'sessions'} for ${course.audience.toLowerCase()} students with no background.`
                   : course.description}
-                {course.status === 'ended' &&
-                  sessions.length > 0 &&
-                  ' The course has ended — every slide deck, recording, note and notebook is open below, free.'}
+                {isLocked
+                  ? ' Course materials are restricted to authorized participants.'
+                  : course.status === 'ended' &&
+                    sessions.length > 0 &&
+                    (isRestricted
+                      ? ' Your account has full access to every slide deck, recording, note, and notebook below.'
+                      : ' The course has ended — every slide deck, recording, note and notebook is open below, free.')}
               </p>
             </div>
 
             <div className="flex min-w-0 flex-[0_1_380px] flex-col gap-3">
-              {firstSession ? (
+              {isLocked ? (
+                <>
+                  <WantAccessButton
+                    variant="hero"
+                    courseTitle={course.title}
+                    courseSlug={course.slug}
+                    isSignedIn={isSignedIn}
+                    userEmail={userEmail}
+                  />
+                  {!isSignedIn && (
+                    <Link
+                      href={`/login?redirect=${encodeURIComponent(`/education/${course.slug}`)}`}
+                      className="text-sm font-semibold text-white underline underline-offset-4 hover:text-navy-text"
+                    >
+                      Already authorized? Sign in →
+                    </Link>
+                  )}
+                </>
+              ) : firstSession ? (
                 <Link
                   href={`/education/${course.slug}/session/${firstSession.session_number}`}
                   className={buttonClasses({
@@ -104,8 +152,9 @@ export function CourseDetail({ course }: { course: Course }) {
               className="mt-12 grid grid-cols-1 gap-x-6 gap-y-4 border-t border-white/[0.22] pt-[22px] sm:grid-cols-2 lg:grid-cols-4"
             >
               {sessions.map((s) => (
-                <li key={s.id} className="flex flex-col gap-1">
-                  <span className="font-mono text-[13px] text-navy-text">
+                <li key={s.id} className={cn('flex flex-col gap-1', isLocked && 'opacity-80')}>
+                  <span className="flex items-center gap-1.5 font-mono text-[13px] text-navy-text">
+                    {isLocked && <Lock className="h-3 w-3 shrink-0" aria-hidden />}
                     {String(s.session_number).padStart(2, '0')} · {s.session_date}
                   </span>
                   <span className="text-xl font-bold leading-tight">{s.pillar}</span>
@@ -120,10 +169,53 @@ export function CourseDetail({ course }: { course: Course }) {
       <section className="pt-[72px]">
         <div className="shell flex flex-wrap items-start gap-x-16 gap-y-12">
           <div className="min-w-0 flex-[1_1_680px]">
-            <h2 className="h-section mb-2">Sessions &amp; materials</h2>
-            <p className="mb-7 text-text-tertiary">
-              Open any material straight from here, or open a session for everything side by side.
-            </p>
+            <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <h2 className="h-section mb-2">Sessions &amp; materials</h2>
+                <p className="text-text-tertiary">
+                  {isLocked
+                    ? 'You can review the syllabus table of contents below. Materials are locked for unauthorized users.'
+                    : 'Open any material straight from here, or open a session for everything side by side.'}
+                </p>
+              </div>
+              {isLocked && (
+                <WantAccessButton
+                  variant="outline"
+                  courseTitle={course.title}
+                  courseSlug={course.slug}
+                  isSignedIn={isSignedIn}
+                  userEmail={userEmail}
+                />
+              )}
+            </div>
+
+            {isLocked && (
+              <div className="mb-7 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border-default bg-bg-surface px-5 py-4">
+                <div className="flex min-w-0 flex-1 items-start gap-3">
+                  <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-bg-elevated text-text-muted">
+                    <Lock className="h-4 w-4" aria-hidden />
+                  </span>
+                  <div>
+                    <p className="text-sm font-semibold text-text-primary">
+                      Restricted course materials
+                    </p>
+                    <p className="mt-0.5 text-sm text-text-tertiary">
+                      {isSignedIn && userEmail
+                        ? `Signed in as ${userEmail}. Only authorized accounts can open slides, recordings, notes, and notebooks.`
+                        : 'Sign in with an authorized email address or click Want Access? for more details.'}
+                    </p>
+                  </div>
+                </div>
+                {!isSignedIn && (
+                  <Link
+                    href={`/login?redirect=${encodeURIComponent(`/education/${course.slug}`)}`}
+                    className={buttonClasses({ variant: 'secondary', size: 'sm' })}
+                  >
+                    Sign in
+                  </Link>
+                )}
+              </div>
+            )}
 
             {sessions.length === 0 ? (
               <p className="rounded-xl bg-bg-surface px-6 py-6 text-text-tertiary">
@@ -134,29 +226,78 @@ export function CourseDetail({ course }: { course: Course }) {
                 {sessions.map((s) => (
                   <li
                     key={s.id}
-                    className="grid grid-cols-[48px_1fr] gap-x-5 border-t border-border-default py-7 sm:grid-cols-[64px_1fr]"
+                    className={cn(
+                      'grid grid-cols-[48px_1fr] gap-x-5 border-t border-border-default py-7 sm:grid-cols-[64px_1fr]',
+                      isLocked && 'opacity-65'
+                    )}
                   >
-                    <span className="font-mono text-[28px] font-medium leading-none text-blue sm:text-[32px]">
+                    <span
+                      className={cn(
+                        'font-mono text-[28px] font-medium leading-none sm:text-[32px]',
+                        isLocked ? 'text-text-disabled' : 'text-blue'
+                      )}
+                    >
                       {String(s.session_number).padStart(2, '0')}
                     </span>
                     <div className="min-w-0">
-                      <div className="mb-0.5 text-sm text-text-muted">
-                        {s.session_date} · {s.pillar}
+                      <div className="mb-0.5 flex flex-wrap items-center gap-2 text-sm text-text-muted">
+                        <span>
+                          {s.session_date} · {s.pillar}
+                        </span>
+                        {isLocked && (
+                          <span className="inline-flex items-center gap-1 rounded bg-bg-surface px-2 py-0.5 text-xs font-medium text-text-muted">
+                            <Lock className="h-3 w-3" aria-hidden />
+                            Locked
+                          </span>
+                        )}
                       </div>
                       <h3 className="mb-1.5 text-[21px] font-bold leading-snug tracking-[-0.01em]">
-                        <Link
-                          href={`/education/${course.slug}/session/${s.session_number}`}
-                          className="text-text-primary transition-colors hover:text-blue"
-                        >
-                          {s.title}
-                        </Link>
+                        {isLocked ? (
+                          <span
+                            aria-disabled="true"
+                            className="inline-flex cursor-not-allowed select-none items-center gap-2 text-text-tertiary"
+                          >
+                            <span>{s.title}</span>
+                            <Lock className="h-4 w-4 shrink-0 text-text-disabled" aria-hidden />
+                          </span>
+                        ) : (
+                          <Link
+                            href={`/education/${course.slug}/session/${s.session_number}`}
+                            className="text-text-primary transition-colors hover:text-blue"
+                          >
+                            {s.title}
+                          </Link>
+                        )}
                       </h3>
-                      <p className="mb-1.5 text-text-secondary">{s.goal}</p>
+                      <p className={cn('mb-1.5', isLocked ? 'text-text-muted' : 'text-text-secondary')}>
+                        {s.goal}
+                      </p>
                       {s.topics.length > 0 && (
                         <p className="mb-[18px] text-sm text-text-muted">{s.topics.join(' · ')}</p>
                       )}
                       <div className="flex flex-wrap gap-2">
                         {MATERIALS.map((m) => {
+                          if (isLocked) {
+                            const hasMaterial = s.available_materials[m.key];
+                            return hasMaterial ? (
+                              <span
+                                key={m.key}
+                                aria-disabled="true"
+                                className="inline-flex min-h-[40px] cursor-not-allowed select-none items-center gap-2 rounded-md border border-dashed border-[#2A2E37] bg-bg-surface/60 px-3.5 text-sm font-medium text-text-disabled"
+                              >
+                                <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                                {m.label}
+                              </span>
+                            ) : (
+                              <span
+                                key={m.key}
+                                className="inline-flex min-h-[40px] items-center rounded-md border border-dashed border-[#2A2E37] px-3.5 text-sm text-text-disabled"
+                              >
+                                {m.label} — none
+                              </span>
+                            );
+                          }
+
                           const url = s.materials[m.key];
                           return url ? (
                             <a
@@ -209,7 +350,18 @@ export function CourseDetail({ course }: { course: Course }) {
                 The Noders{course.partner ? ` × ${course.partner}` : ''}
               </dd>
               <dt className="text-text-muted">Materials</dt>
-              <dd className="text-right text-text-primary">Free &amp; open</dd>
+              <dd
+                className={cn(
+                  'text-right',
+                  isLocked
+                    ? 'font-medium text-amber'
+                    : isRestricted
+                      ? 'font-medium text-teal'
+                      : 'text-text-primary'
+                )}
+              >
+                {isLocked ? 'Restricted' : isRestricted ? 'Authorized access' : 'Free & open'}
+              </dd>
             </dl>
             {course.announcement_url && (
               <a
@@ -234,21 +386,33 @@ export function CourseDetail({ course }: { course: Course }) {
           <div className="flex flex-wrap items-center justify-between gap-x-16 gap-y-6 rounded-xl bg-bg-surface p-7 sm:p-10 lg:p-12">
             <div className="min-w-0 flex-[1_1_520px]">
               <h2 className="mb-2 text-2xl font-bold leading-tight tracking-[-0.02em] text-text-primary sm:text-[32px]">
-                Want the next one live?
+                {isLocked ? 'Need access to this course?' : 'Want the next one live?'}
               </h2>
               <p className="text-text-secondary">
-                New courses are announced on Facebook first. Finished this one? Our contests are the natural next step.
+                {isLocked
+                  ? 'Contact The Noders or follow announcements on our official Facebook page to request course access.'
+                  : 'New courses are announced on Facebook first. Finished this one? Our contests are the natural next step.'}
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
-              <a
-                href={CONTACT_INFO.facebook}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={buttonClasses({ variant: 'primary', size: 'lg' })}
-              >
-                Get notified
-              </a>
+              {isLocked ? (
+                <WantAccessButton
+                  variant="primary"
+                  courseTitle={course.title}
+                  courseSlug={course.slug}
+                  isSignedIn={isSignedIn}
+                  userEmail={userEmail}
+                />
+              ) : (
+                <a
+                  href={CONTACT_INFO.facebook}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={buttonClasses({ variant: 'primary', size: 'lg' })}
+                >
+                  Get notified
+                </a>
+              )}
               <Link href="/competitions" className={buttonClasses({ variant: 'outline', size: 'lg' })}>
                 See the contests
               </Link>

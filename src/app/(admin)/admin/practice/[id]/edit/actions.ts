@@ -8,7 +8,7 @@ async function requireAdmin() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { supabase: null, user: null, error: 'Not authenticated' as string };
-  const { data: profile } = await supabase.from('users').select('role').eq('id', user.id).single() as { data: { role: string } | null };
+  const { data: profile } = await supabase.from('users').select('role').eq('id', user.id).maybeSingle() as { data: { role: string } | null };
   if (profile?.role !== 'admin') return { supabase: null, user: null, error: 'Unauthorized' as string };
   return { supabase, user, error: null };
 }

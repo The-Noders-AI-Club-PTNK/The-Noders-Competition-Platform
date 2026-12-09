@@ -1,8 +1,7 @@
 import { notFound } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
 import { PageBand } from '@/components/ui/PageBand';
 import CourseEditor, { type CourseDraft } from '@/components/admin/CourseEditor';
-import { normalizeCourse } from '@/lib/data/courses';
+import { getAdminCourseById } from '@/lib/data/courses';
 import DeleteCourseButton from '../../DeleteCourseButton';
 import { updateCourse } from './actions';
 
@@ -12,19 +11,8 @@ export const revalidate = 0;
 export const metadata = { title: 'Edit course – Admin' };
 
 export default async function EditCoursePage({ params }: { params: { id: string } }) {
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from('courses')
-    .select(
-      'id, slug, title, short_title, partner, kind, status, description, audience, format, when_label, ran_label, cover_image, cover_alt, slides_url, announcement_url, announcement_title, created_at, updated_at, course_sessions(id, course_id, session_number, title, goal, topics, session_date, pillar, tools, topic_groups, materials)'
-    )
-    .eq('id', params.id)
-    .is('deleted_at', null)
-    .maybeSingle();
-
-  if (!data) notFound();
-
-  const course = normalizeCourse(data);
+  const course = await getAdminCourseById(params.id);
+  if (!course) notFound();
 
   const draft: CourseDraft = {
     id: course.id,
@@ -34,6 +22,8 @@ export default async function EditCoursePage({ params }: { params: { id: string 
     partner: course.partner ?? '',
     kind: course.kind,
     status: course.status,
+    access_mode: course.access_mode,
+    authorized_emails: course.authorized_emails,
     description: course.description,
     audience: course.audience,
     format: course.format,

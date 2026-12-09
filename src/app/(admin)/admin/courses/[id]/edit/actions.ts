@@ -2,6 +2,7 @@
 
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { COURSE_TAG } from '@/lib/data/courses';
+import { normalizeCourseEmail } from '@/lib/courses/emails';
 import {
   parseCourseFormData,
   requireCourseAdmin,
@@ -11,8 +12,8 @@ import {
 const db = (supabase: any) => supabase as any;
 
 export async function updateCourse(id: string, formData: FormData) {
-  const { supabase, error } = await requireCourseAdmin();
-  if (error || !supabase) return { error: error ?? 'Unauthorized' };
+  const { supabase, user, error } = await requireCourseAdmin();
+  if (error || !supabase || !user) return { error: error ?? 'Unauthorized' };
 
   const parsed = parseCourseFormData(formData);
   if (parsed.error || !parsed.data) return { error: parsed.error ?? 'Invalid course data' };
@@ -55,6 +56,7 @@ export async function updateCourse(id: string, formData: FormData) {
       partner: input.partner,
       kind: input.kind,
       status: input.status,
+      access_mode: input.access_mode,
       description: input.description,
       audience: input.audience,
       format: input.format,
@@ -62,7 +64,7 @@ export async function updateCourse(id: string, formData: FormData) {
       ran_label: input.ran_label,
       cover_image: coverImage,
       cover_alt: input.cover_alt,
-      slides_url: input.slides_url,
+      slides_url: input.access_mode === 'public' ? input.slides_url : null,
       announcement_url: input.announcement_url,
       announcement_title: input.announcement_title,
     })
@@ -73,6 +75,56 @@ export async function updateCourse(id: string, formData: FormData) {
       await supabase.storage.from('course-covers').remove([uploaded.filePath]);
     }
     return { error: updateError.message };
+  }
+
+  // Sync course-wide slides_url in protected resources table
+  if (input.slides_url) {
+    const { error: protectedError } = await db(supabase)
+      .from('course_protected_resources')
+      .upsert({ course_id: id, slides_url: input.slides_url }, { onConflict: 'course_id' });
+    if (protectedError) {
+      return { error: `Failed to save course slides resource: ${protectedError.message}` };
+    }
+  } else {
+    await db(supabase).from('course_protected_resources').delete().eq('course_id', id);
+  }
+
+  // Diff and sync authorized users list (preserving existing rows & timestamps)
+  const { data: existingAuthRows, error: fetchAuthError } = await db(supabase)
+    .from('course_authorized_users')
+    .select('id, email')
+    .eq('course_id', id);
+
+  if (fetchAuthError) {
+    return { error: `Failed to read authorized users: ${fetchAuthError.message}` };
+  }
+
+  const existingRows = (existingAuthRows ?? []) as { id: string; email: string }[];
+  const targetEmailSet = new Set(input.authorized_emails);
+  const existingEmailSet = new Set(existingRows.map((r) => normalizeCourseEmail(r.email)));
+
+  const idsToDelete = existingRows
+    .filter((r) => !targetEmailSet.has(normalizeCourseEmail(r.email)))
+    .map((r) => r.id);
+
+  if (idsToDelete.length > 0) {
+    const { error: deleteAuthError } = await db(supabase)
+      .from('course_authorized_users')
+      .delete()
+      .in('id', idsToDelete);
+    if (deleteAuthError) {
+      return { error: `Failed to remove unauthorized emails: ${deleteAuthError.message}` };
+    }
+  }
+
+  const emailsToInsert = input.authorized_emails.filter((email) => !existingEmailSet.has(email));
+  if (emailsToInsert.length > 0) {
+    const { error: insertAuthError } = await db(supabase)
+      .from('course_authorized_users')
+      .insert(emailsToInsert.map((email) => ({ course_id: id, email, added_by: user.id })));
+    if (insertAuthError) {
+      return { error: `Failed to add authorized emails: ${insertAuthError.message}` };
+    }
   }
 
   // Backup existing sessions in case the replacement insert fails
@@ -121,9 +173,9 @@ export async function updateCourse(id: string, formData: FormData) {
   revalidatePath(`/admin/courses/${id}/edit`);
   revalidatePath('/admin/dashboard');
   revalidatePath('/education');
-  revalidatePath(`/education/${input.slug}`);
+  revalidatePath(`/education/${input.slug}`, 'layout');
   if (existingCourse.slug && existingCourse.slug !== input.slug) {
-    revalidatePath(`/education/${existingCourse.slug}`);
+    revalidatePath(`/education/${existingCourse.slug}`, 'layout');
   }
 
   return { success: true };
@@ -151,7 +203,7 @@ export async function deleteCourse(id: string) {
   revalidatePath('/admin/dashboard');
   revalidatePath('/education');
   if (existing?.slug) {
-    revalidatePath(`/education/${existing.slug}`);
+    revalidatePath(`/education/${existing.slug}`, 'layout');
   }
 
   return { success: true };

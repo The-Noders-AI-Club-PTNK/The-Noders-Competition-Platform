@@ -16,9 +16,13 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) redirect('/login');
+  if (!user) redirect('/login?redirect=/admin/dashboard');
 
-  const { data: profile } = (await supabase.from('users').select('role').eq('id', user.id).single()) as {
+  const { data: profile } = (await supabase
+    .from('users')
+    .select('role')
+    .eq('id', user.id)
+    .maybeSingle()) as {
     data: { role: string } | null;
   };
 

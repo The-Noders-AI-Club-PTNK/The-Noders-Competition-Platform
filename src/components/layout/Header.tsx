@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ChevronDown, Menu } from 'lucide-react';
 import { logoutUser } from '@/app/actions/auth';
+import { createClient } from '@/lib/supabase/client';
 import { Avatar } from '@/components/ui/Avatar';
 import { PRODUCTION_DOMAINS } from '@/lib/constants';
 import { cn } from '@/lib/utils/cn';
@@ -40,6 +41,13 @@ export function isActivePath(pathname: string, href: string, external?: boolean)
   if (external) return false;
   if (href === '/') return pathname === '/';
   return pathname === href || pathname.startsWith(href + '/');
+}
+
+const NO_PREFETCH_PREFIXES = ['/teams', '/profile', '/dashboard', '/admin', '/login', '/signup'];
+
+export function shouldDisablePrefetch(href: string, external?: boolean) {
+  if (external) return false;
+  return NO_PREFETCH_PREFIXES.some((prefix) => href === prefix || href.startsWith(`${prefix}/`));
 }
 
 export default function Header({ user, invitations, adminPending, pending = false }: HeaderProps) {
@@ -108,6 +116,7 @@ export default function Header({ user, invitations, adminPending, pending = fals
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch={shouldDisablePrefetch(item.href, item.external) ? false : undefined}
                   {...(item.external ? { target: '_blank', rel: 'noopener noreferrer', title: item.label } : {})}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
@@ -188,6 +197,7 @@ export default function Header({ user, invitations, adminPending, pending = fals
                       <Link
                         role="menuitem"
                         href="/teams"
+                        prefetch={false}
                         className="mb-1.5 flex flex-col rounded-xl bg-amber-bg px-3 py-2.5 hover:bg-amber-strong"
                       >
                         <span className="text-xs font-semibold text-amber">
@@ -213,6 +223,11 @@ export default function Header({ user, invitations, adminPending, pending = fals
                       type="button"
                       onClick={async () => {
                         setMenuOpen(false);
+                        try {
+                          await createClient().auth.signOut({ scope: 'local' });
+                        } catch {
+                          // Ignore local cleanup error and proceed with server sign-out
+                        }
                         await logoutUser();
                       }}
                       className="flex min-h-[40px] w-full items-center rounded-lg px-3 text-left text-[15px] text-text-muted hover:bg-white/[0.05] hover:text-text-primary"
@@ -224,11 +239,12 @@ export default function Header({ user, invitations, adminPending, pending = fals
               </div>
             ) : (
               <div className="flex shrink-0 items-center gap-2.5">
-                <Link href="/login" className="inline-flex min-h-[42px] items-center whitespace-nowrap px-2 text-text-primary">
+                <Link href="/login" prefetch={false} className="inline-flex min-h-[42px] items-center whitespace-nowrap px-2 text-text-primary">
                   Sign in
                 </Link>
                 <Link
                   href="/signup"
+                  prefetch={false}
                   className="inline-flex min-h-[42px] items-center whitespace-nowrap rounded-lg bg-text-primary px-4 font-semibold text-bg-primary hover:bg-white"
                 >
                   Create account
@@ -259,7 +275,14 @@ export default function Header({ user, invitations, adminPending, pending = fals
         nav={nav}
         inAdmin={inAdmin}
         invitations={invitations}
-        onLogout={logoutUser}
+        onLogout={async () => {
+          try {
+            await createClient().auth.signOut({ scope: 'local' });
+          } catch {
+            // Ignore local cleanup error and proceed with server sign-out
+          }
+          await logoutUser();
+        }}
       />
     </>
   );
@@ -270,6 +293,7 @@ function MenuLink({ href, children, external }: { href: string; children: React.
     <Link
       role="menuitem"
       href={href}
+      prefetch={shouldDisablePrefetch(href, external) ? false : undefined}
       {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
       className="flex min-h-[40px] items-center rounded-lg px-3 text-[15px] text-text-secondary hover:bg-white/[0.05] hover:text-white"
     >

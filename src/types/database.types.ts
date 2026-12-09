@@ -531,6 +531,7 @@ export interface Database {
           partner: string | null;
           kind: string;
           status: 'upcoming' | 'open' | 'ended';
+          access_mode: 'public' | 'restricted';
           description: string;
           audience: string;
           format: string;
@@ -554,6 +555,7 @@ export interface Database {
           partner?: string | null;
           kind?: string;
           status?: 'upcoming' | 'open' | 'ended';
+          access_mode?: 'public' | 'restricted';
           description: string;
           audience: string;
           format: string;
@@ -577,6 +579,7 @@ export interface Database {
           partner?: string | null;
           kind?: string;
           status?: 'upcoming' | 'open' | 'ended';
+          access_mode?: 'public' | 'restricted';
           description?: string;
           audience?: string;
           format?: string;
@@ -636,6 +639,52 @@ export interface Database {
           tools?: string;
           topic_groups?: Json;
           materials?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+      };
+      course_authorized_users: {
+        Row: {
+          id: string;
+          course_id: string;
+          email: string;
+          added_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          course_id: string;
+          email: string;
+          added_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          course_id?: string;
+          email?: string;
+          added_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+      };
+      course_protected_resources: {
+        Row: {
+          course_id: string;
+          slides_url: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          course_id: string;
+          slides_url?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          course_id?: string;
+          slides_url?: string | null;
           created_at?: string;
           updated_at?: string;
         };
