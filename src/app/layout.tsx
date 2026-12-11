@@ -38,6 +38,11 @@ export const metadata: Metadata = {
   description:
     'The competition platform of The Noders, a student-led tech community at PTNK. Compete in AI contests, practise on open problems, and verify certificates.',
   keywords: ['AI', 'competition', 'machine learning', 'data science', 'The Noders', 'PTNK'],
+  verification: {
+    google: [
+      '6koMXlbuKup6Z3H9Y3HkNQiZ1Fn7nn_4UEWNlwwwHLA',
+    ],
+  },
 };
 
 export const viewport: Viewport = {
