@@ -24,7 +24,7 @@ export default function VerifyEmailPage({ searchParams }: { searchParams: { emai
       }
       strip={
         <>
-          <span>The link works for 1 hour.</span>
+          <span>The link works for 12 hours.</span>
           <a href={`mailto:${CONTACT_INFO.email}`} className="hover:text-white">
             Need help? Email us
           </a>
