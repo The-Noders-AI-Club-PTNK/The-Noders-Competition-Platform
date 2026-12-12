@@ -43,6 +43,14 @@ export const metadata: Metadata = {
       '6koMXlbuKup6Z3H9Y3HkNQiZ1Fn7nn_4UEWNlwwwHLA',
     ],
   },
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/favicon.ico', type: 'image/png', sizes: '512x512' },
+    ],
+    apple: '/favicon.ico',
+    shortcut: '/favicon.ico',
+  },
 };
 
 export const viewport: Viewport = {
