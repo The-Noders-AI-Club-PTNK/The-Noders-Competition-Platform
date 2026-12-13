@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
+import { googleDrivePreviewUrl } from '@/lib/courses/embed';
 import { cn } from '@/lib/utils/cn';
 
 export function youtubeIdFromUrl(url: string): string | null {
@@ -25,8 +26,7 @@ export function VideoPlayer({
 
   if (!id) {
     // Fallback for non-YouTube video links (e.g., Google Drive preview or direct link)
-    const driveMatch = url.match(/drive\.google\.com\/file\/d\/([^/]+)/);
-    const embedSrc = driveMatch ? `https://drive.google.com/file/d/${driveMatch[1]}/preview` : url;
+    const embedSrc = googleDrivePreviewUrl(url) ?? url;
     return (
       <div className={cn('relative aspect-video overflow-hidden rounded-xl bg-bg-surface', className)}>
         <iframe

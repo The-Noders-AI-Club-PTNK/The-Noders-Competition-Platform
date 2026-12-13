@@ -3,6 +3,7 @@
 import { useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { Course, CourseSession } from '@/lib/data/courses';
+import { resolveMaterialEmbedUrl } from '@/lib/courses/embed';
 import { Markdown } from '@/components/ui/Markdown';
 import { cn } from '@/lib/utils/cn';
 import { VideoPlayer, youtubeIdFromUrl } from './VideoPlayer';
@@ -17,24 +18,10 @@ const TABS: { id: Tab; label: string; open: string }[] = [
 
 function embedUrl(tab: Tab, s: CourseSession): string | null {
   if (tab === 'slides' && s.materials.slides) {
-    const raw = s.materials.slides;
-    if (raw.includes('canva.com') && !raw.includes('embed')) {
-      return raw.includes('?') ? `${raw}&embed` : `${raw}?embed`;
-    }
-    if (raw.includes('docs.google.com/presentation') && raw.includes('/edit')) {
-      return raw.replace(/\/edit.*$/, '/embed');
-    }
-    return raw;
+    return resolveMaterialEmbedUrl('slides', s.materials.slides);
   }
   if (tab === 'notes' && s.materials.notes) {
-    const raw = s.materials.notes;
-    if (raw.includes('docs.google.com/document') && raw.includes('/pub') && !raw.includes('embedded=true')) {
-      return raw.includes('?') ? `${raw}&embedded=true` : `${raw}?embedded=true`;
-    }
-    if (raw.includes('docs.google.com/document') && (raw.includes('/edit') || raw.includes('/view'))) {
-      return raw.replace(/\/(edit|view).*$/, '/preview');
-    }
-    return raw;
+    return resolveMaterialEmbedUrl('notes', s.materials.notes);
   }
   return null;
 }
@@ -232,23 +219,32 @@ export function SessionPlayer({ course, session }: { course: Course; session: Co
                 {tab === 'video' && session.materials.video ? (
                   <VideoPlayer url={session.materials.video} title={`Session ${session.session_number} recording`} />
                 ) : (
-                  embedUrl(tab, session) && (
-                    <div
-                      className={cn(
-                        'relative overflow-hidden rounded-xl bg-bg-surface',
-                        tab === 'slides' ? 'aspect-video' : 'h-[640px]'
-                      )}
-                    >
-                      <iframe
-                        key={tab}
-                        src={embedUrl(tab, session)!}
-                        title={`Session ${session.session_number} ${current.label.toLowerCase()}`}
-                        loading="lazy"
-                        allowFullScreen
-                        className={cn('absolute inset-0 h-full w-full border-0', tab === 'notes' && 'bg-white')}
-                      />
-                    </div>
-                  )
+                  (() => {
+                    const src = embedUrl(tab, session);
+                    if (!src) return null;
+                    const isDrivePreview = src.includes('drive.google.com/file/');
+                    return (
+                      <div
+                        className={cn(
+                          'relative overflow-hidden rounded-xl bg-bg-surface',
+                          tab === 'slides' ? 'aspect-video' : 'h-[640px]'
+                        )}
+                      >
+                        <iframe
+                          key={tab}
+                          src={src}
+                          title={`Session ${session.session_number} ${current.label.toLowerCase()}`}
+                          loading="lazy"
+                          allow="autoplay; fullscreen"
+                          allowFullScreen
+                          className={cn(
+                            'absolute inset-0 h-full w-full border-0',
+                            tab === 'notes' && !isDrivePreview && 'bg-white'
+                          )}
+                        />
+                      </div>
+                    );
+                  })()
                 )}
               </div>
             </>

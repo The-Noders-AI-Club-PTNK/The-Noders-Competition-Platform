@@ -1029,7 +1029,7 @@ export default function CourseEditor({ mode, initial, save, below }: Props) {
                             placeholder="https://www.youtube.com/watch?v=…"
                           />
                         </Field>
-                        <Field label="Slides URL (Canva / Google Slides)" htmlFor={`${s.key}-slides`}>
+                        <Field label="Slides URL (Canva / Google Slides / Drive PDF)" htmlFor={`${s.key}-slides`}>
                           <input
                             id={`${s.key}-slides`}
                             type="url"
@@ -1041,7 +1041,7 @@ export default function CourseEditor({ mode, initial, save, below }: Props) {
                             placeholder="https://www.canva.com/design/…/view"
                           />
                         </Field>
-                        <Field label="Notes URL (Google Docs / PDF)" htmlFor={`${s.key}-notes`}>
+                        <Field label="Notes URL (Google Docs / Drive PDF)" htmlFor={`${s.key}-notes`}>
                           <input
                             id={`${s.key}-notes`}
                             type="url"
