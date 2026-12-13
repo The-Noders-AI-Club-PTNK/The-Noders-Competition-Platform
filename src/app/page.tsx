@@ -3,7 +3,7 @@ import { ArrowRight, Check } from 'lucide-react';
 import { createClient, getServerUser } from '@/lib/supabase/server';
 import { buttonClasses } from '@/components/ui/Button';
 import { BandFacts, SectionHead } from '@/components/ui/PageBand';
-import { getCompetitionSummaries, getTotalParticipants, getPodium, pickSpotlight, splitTitle, type CompetitionSummary, type PodiumEntry } from '@/lib/data/competitions';
+import { getCompetitionSummaries, getTotalUsers, getPodium, pickSpotlight, splitTitle, type CompetitionSummary, type PodiumEntry } from '@/lib/data/competitions';
 import { getPracticeSummaries, type PracticeSummary } from '@/lib/data/practice';
 import { getNextDeadline } from '@/lib/utils/competition';
 import { PHASE_UI, DOMAIN_UI, prettyTag } from '@/lib/ui/phase';
@@ -11,12 +11,12 @@ import { vnDay, shortCountdown } from '@/lib/ui/dates';
 import { CONTACT_INFO, metricShortName, metricArrow } from '@/lib/constants';
 import { metricDecimals } from '@/lib/leaderboard';
 import { cn } from '@/lib/utils/cn';
-import { plainText } from '@/lib/ui/text';
 import { podiumName } from '@/lib/ui/text';
+import { Markdown } from '@/components/ui/Markdown';
 
 export default async function HomePage() {
   // Public data is cached; the session check runs alongside it.
-  const [user, competitions, totalCount] = await Promise.all([getServerUser(), getCompetitionSummaries(), getTotalParticipants()]);
+  const [user, competitions, totalUsers] = await Promise.all([getServerUser(), getCompetitionSummaries(), getTotalUsers()]);
 
   const spotlight = pickSpotlight(competitions);
   const ended = competitions.filter((c) => c.phase === 'ended');
@@ -29,7 +29,6 @@ export default async function HomePage() {
   ]);
 
   const totalSubmissions = competitions.reduce((s, c) => s + c.submissions, 0);
-  const totalParticipants = totalCount ?? competitions.reduce((s, c) => s + c.participants, 0);
 
   return (
     <>
@@ -67,10 +66,10 @@ export default async function HomePage() {
           <BandFacts
             className="mt-10 sm:mt-12"
             facts={[
-              { value: competitions.length, label: 'contests on the platform' },
-              { value: totalParticipants.toLocaleString('en-US'), label: 'participants so far', color: 'text-violet-soft' },
-              { value: totalSubmissions.toLocaleString('en-US'), label: 'contest submissions scored', color: 'text-blue-soft' },
-              { value: problems.length, label: 'practice problems, open all year', color: 'text-teal-soft' },
+              { value: competitions.length, label: 'Competitions' },
+              { value: totalUsers.toLocaleString('en-US'), label: 'Users', color: 'text-violet-soft' },
+              { value: totalSubmissions.toLocaleString('en-US'), label: 'Contest submissions', color: 'text-blue-soft' },
+              { value: problems.length, label: 'Practice problems', color: 'text-teal-soft' },
             ]}
           />
         </div>
@@ -325,7 +324,9 @@ function PodiumCard({ c, podium }: { c: CompetitionSummary; podium: PodiumEntry[
         </span>
       </span>
       <span className="text-[1.5rem] font-bold leading-[1.15] tracking-[-0.02em] sm:text-[1.75rem]">{name}</span>
-      <span className="line-clamp-3 max-w-[560px] text-[15px] text-text-secondary">{plainText(c.description)}</span>
+      <Markdown variant="inline" noLinks className="line-clamp-3 max-w-[560px] text-[15px] text-text-secondary">
+        {c.description}
+      </Markdown>
       {podium.length >= 3 && (
         <span className="mt-auto grid grid-cols-[1fr_1.25fr_1fr] items-end gap-2.5">
           {order.map((p, i) => (

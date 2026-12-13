@@ -1,8 +1,10 @@
+import { Fragment } from 'react';
 import Link from 'next/link';
 import { Lock } from 'lucide-react';
 import type { Course, CourseSession } from '@/lib/data/courses';
 import { CONTACT_INFO } from '@/lib/constants';
 import { buttonClasses } from '@/components/ui/Button';
+import { Markdown } from '@/components/ui/Markdown';
 import { cn } from '@/lib/utils/cn';
 import { WantAccessButton } from './WantAccessButton';
 
@@ -82,18 +84,26 @@ export function CourseDetail({
               <h1 className="mb-[18px] text-[32px] font-bold leading-[1.06] tracking-[-0.03em] sm:text-[40px] lg:text-[50px]">
                 {course.title}
               </h1>
-              <p className="max-w-[580px] text-lg text-navy-text">
-                {sessions.length > 0
-                  ? `${sessions.length} ${sessions.length === 1 ? 'session' : 'sessions'} for ${course.audience.toLowerCase()} students with no background.`
-                  : course.description}
-                {isLocked
-                  ? ' Course materials are restricted to authorized participants.'
-                  : course.status === 'ended' &&
-                    sessions.length > 0 &&
-                    (isRestricted
-                      ? ' Your account has full access to every slide deck, recording, note, and notebook below.'
-                      : ' The course has ended — every slide deck, recording, note and notebook is open below, free.')}
-              </p>
+              {sessions.length > 0 ? (
+                <p className="max-w-[580px] text-lg text-navy-text">
+                  {`${sessions.length} ${sessions.length === 1 ? 'session' : 'sessions'} for ${course.audience.toLowerCase()} students with no background.`}
+                  {isLocked
+                    ? ' Course materials are restricted to authorized participants.'
+                    : course.status === 'ended' &&
+                      (isRestricted
+                        ? ' Your account has full access to every slide deck, recording, note, and notebook below.'
+                        : ' The course has ended — every slide deck, recording, note and notebook is open below, free.')}
+                </p>
+              ) : (
+                <div className="flex max-w-[580px] flex-col gap-3 text-lg text-navy-text">
+                  {course.description && (
+                    <Markdown variant="compact" tone="navy" className="text-lg text-navy-text">
+                      {course.description}
+                    </Markdown>
+                  )}
+                  {isLocked && <p>Course materials are restricted to authorized participants.</p>}
+                </div>
+              )}
             </div>
 
             <div className="flex min-w-0 flex-[0_1_380px] flex-col gap-3">
@@ -169,6 +179,16 @@ export function CourseDetail({
       <section className="pt-[72px]">
         <div className="shell flex flex-wrap items-start gap-x-16 gap-y-12">
           <div className="min-w-0 flex-[1_1_680px]">
+            {sessions.length > 0 && course.description.trim() && (
+              <div className="mb-10 rounded-xl bg-bg-surface p-6 sm:p-7">
+                <h2 className="mb-2.5 text-xs font-semibold uppercase tracking-[0.06em] text-text-muted">
+                  About this course
+                </h2>
+                <Markdown variant="compact" className="text-text-secondary">
+                  {course.description}
+                </Markdown>
+              </div>
+            )}
             <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
               <div>
                 <h2 className="h-section mb-2">Sessions &amp; materials</h2>
@@ -269,11 +289,24 @@ export function CourseDetail({
                           </Link>
                         )}
                       </h3>
-                      <p className={cn('mb-1.5', isLocked ? 'text-text-muted' : 'text-text-secondary')}>
+                      <Markdown
+                        variant="compact"
+                        noLinks={isLocked}
+                        className={cn('mb-2', isLocked ? 'text-text-muted' : 'text-text-secondary')}
+                      >
                         {s.goal}
-                      </p>
+                      </Markdown>
                       {s.topics.length > 0 && (
-                        <p className="mb-[18px] text-sm text-text-muted">{s.topics.join(' · ')}</p>
+                        <p className="mb-[18px] text-sm text-text-muted">
+                          {s.topics.map((topic, ti) => (
+                            <Fragment key={ti}>
+                              {ti > 0 && ' · '}
+                              <Markdown variant="inline" noLinks={isLocked}>
+                                {topic}
+                              </Markdown>
+                            </Fragment>
+                          ))}
+                        </p>
                       )}
                       <div className="flex flex-wrap gap-2">
                         {MATERIALS.map((m) => {

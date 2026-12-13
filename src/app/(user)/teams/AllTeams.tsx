@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Search } from 'lucide-react';
 import { Avatar } from '@/components/ui/Avatar';
+import { plainText } from '@/lib/ui/text';
 
 export interface TeamRow {
   id: string;
@@ -56,7 +57,7 @@ export default function AllTeams({ teams }: { teams: TeamRow[] }) {
                     <span className="truncate font-semibold">{t.name}</span>
                     {t.mine && <span className="shrink-0 rounded-full bg-amber-bg px-2 py-0.5 text-xs font-semibold text-amber">Yours</span>}
                   </span>
-                  <span className="block truncate text-sm text-text-muted">{t.description || `Led by ${t.leader}`}</span>
+                  <span className="block truncate text-sm text-text-muted">{plainText(t.description) || `Led by ${t.leader}`}</span>
                 </span>
                 <span className="hidden shrink-0 text-sm text-text-tertiary sm:block">Led by {t.leader}</span>
                 <span className="w-[4.5rem] shrink-0 text-right text-sm text-text-tertiary">

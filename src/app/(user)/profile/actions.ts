@@ -8,7 +8,7 @@ import { PRACTICE_TAG } from '@/lib/data/practice';
 
 const ProfileSchema = z.object({
   full_name: z.string().trim().min(2, 'Name must be at least 2 characters').max(80, 'Name must not exceed 80 characters'),
-  bio: z.string().trim().max(200, 'Bio must not exceed 200 characters'),
+  bio: z.string().trim().max(500, 'Bio must not exceed 500 characters'),
 });
 
 /** Update the signed-in user's display name and bio. */

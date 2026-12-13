@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { createTeam } from '@/app/(user)/teams/create/actions';
 import { buttonClasses } from '@/components/ui/Button';
 import { FIELD_CLASS } from '@/components/ui/Input';
+import MarkdownEditor from '@/components/admin/MarkdownEditor';
 import { cn } from '@/lib/utils/cn';
 
 /**
@@ -68,12 +69,19 @@ export default function CreateTeamCard({ className, autoFocus, collapsible }: { 
           className={cn(FIELD_CLASS, 'border-border-subtle')}
         />
       </label>
-      <label className="flex flex-col gap-1.5">
-        <span className="text-sm font-semibold">
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="create-team-description" className="text-sm font-semibold">
           About <span className="font-normal text-text-muted">(optional)</span>
-        </span>
-        <textarea name="description" maxLength={500} rows={2} placeholder="One line about the team" className={cn(FIELD_CLASS, 'border-border-subtle h-auto min-h-[76px] py-3')} />
-      </label>
+        </label>
+        <MarkdownEditor
+          id="create-team-description"
+          name="description"
+          variant="compact"
+          rows={3}
+          maxLength={500}
+          placeholder="About the team — supports Markdown"
+        />
+      </div>
       {error && (
         <p role="alert" className="text-sm text-amber">
           {error}

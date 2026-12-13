@@ -1,5 +1,5 @@
 import { createClient as createSupabaseClient, type SupabaseClient } from '@supabase/supabase-js';
-import { createMockSupabaseClient, hasSupabaseEnv } from './mock';
+import { createMockSupabaseClient, hasSupabaseAdminEnv, hasSupabaseEnv } from './mock';
 
 let client: SupabaseClient | undefined;
 
@@ -23,4 +23,26 @@ export function createPublicClient(): SupabaseClient {
     }
   }
   return client;
+}
+
+let serviceClient: SupabaseClient | undefined;
+
+/**
+ * Cookie-less service-role client for public aggregate counts (e.g. total users)
+ * inside `unstable_cache` where `next/headers` cannot be imported or read.
+ */
+export function createServiceClient(): SupabaseClient {
+  if (!hasSupabaseAdminEnv()) {
+    return createMockSupabaseClient();
+  }
+  if (!serviceClient) {
+    try {
+      serviceClient = createSupabaseClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      });
+    } catch {
+      return createMockSupabaseClient();
+    }
+  }
+  return serviceClient;
 }

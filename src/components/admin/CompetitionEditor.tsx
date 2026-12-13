@@ -102,9 +102,10 @@ export default function CompetitionEditor({ mode, initial, save, below }: Props)
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (timelineError) return setError(timelineError);
+    const fd = new FormData(e.currentTarget);
+    if (!((fd.get('description') as string) ?? '').trim()) return setError('Short description is required.');
     setBusy(true);
     setError('');
-    const fd = new FormData(e.currentTarget);
     // All boundaries go to the server as full ISO strings (Vietnam time entered).
     fd.set('registrationStart', fromVnInput(regStart));
     fd.set('registrationEnd', fromVnInput(regEnd));
@@ -134,7 +135,7 @@ export default function CompetitionEditor({ mode, initial, save, below }: Props)
             <Field label="Title" htmlFor="title" required hint="Optionally begin with a short code, e.g. “PAIC 2026: …”.">
               <input id="title" name="title" defaultValue={initial.title} required className={field} />
             </Field>
-            <ShortTextField id="description" name="description" label="Short description" defaultValue={initial.description} hint="Plain text, one or two sentences. Shown on contest cards and the page header." />
+            <ShortTextField id="description" name="description" label="Short description" defaultValue={initial.description} hint="Supports basic Markdown (links, lists, headings, images). Shown on contest cards and the page header." />
             <Field label="Problem statement" htmlFor="problemStatement" hint="Shown in full on the contest page. Leave empty to reuse the short description.">
               <MarkdownEditor id="problemStatement" name="problemStatement" defaultValue={initial.problem_statement ?? ''} placeholder="## Overview
 

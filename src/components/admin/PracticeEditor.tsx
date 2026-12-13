@@ -52,9 +52,10 @@ export default function PracticeEditor({ mode, initial, tags, initialTagIds, cur
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    if (!((fd.get('description') as string) ?? '').trim()) return setError('Short description is required.');
     setBusy(true);
     setError('');
-    const fd = new FormData(e.currentTarget);
     fd.delete('tagIds');
     tagIds.forEach((id) => fd.append('tagIds', id));
     // An empty file input still sends an empty File; drop it so edit keeps the current key.
@@ -75,7 +76,7 @@ export default function PracticeEditor({ mode, initial, tags, initialTagIds, cur
             <Field label="Title" htmlFor="title" required>
               <input id="title" name="title" defaultValue={initial.title} required className={field} placeholder="e.g. Vietnamese news topic classification" />
             </Field>
-            <ShortTextField id="description" name="description" label="Short description" defaultValue={initial.description} hint="Plain text, one or two sentences. Shown on practice cards and the page header." />
+            <ShortTextField id="description" name="description" label="Short description" defaultValue={initial.description} hint="Supports basic Markdown (links, lists, headings, images). Shown on practice cards and the page header." />
             <Field label="Problem statement" htmlFor="problemStatement" hint="Shown in full on the problem page. Leave empty to reuse the short description.">
               <MarkdownEditor id="problemStatement" name="problemStatement" defaultValue={initial.problem_statement ?? ''} placeholder="## Overview
 

@@ -3,6 +3,7 @@
 import { useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { Course, CourseSession } from '@/lib/data/courses';
+import { Markdown } from '@/components/ui/Markdown';
 import { cn } from '@/lib/utils/cn';
 import { VideoPlayer, youtubeIdFromUrl } from './VideoPlayer';
 
@@ -176,7 +177,9 @@ export function SessionPlayer({ course, session }: { course: Course; session: Co
           <h1 className="mb-2 text-[28px] font-bold leading-[1.12] tracking-[-0.03em] text-text-primary sm:text-[34px] lg:text-[40px]">
             {session.title}
           </h1>
-          <p className="mb-7 text-lg text-text-tertiary">{session.goal}</p>
+          <Markdown variant="compact" className="mb-7 text-lg text-text-tertiary">
+            {session.goal}
+          </Markdown>
 
           {available.length > 0 ? (
             <>
@@ -285,13 +288,15 @@ export function SessionPlayer({ course, session }: { course: Course; session: Co
                 In this session
               </h2>
               <div className="grid grid-cols-1 gap-x-10 gap-y-8 sm:grid-cols-2">
-                {session.topic_groups.map((g) => (
-                  <div key={g.title}>
-                    <h3 className="mb-2 text-[15px] font-semibold text-blue">{g.title}</h3>
+                {session.topic_groups.map((g, gi) => (
+                  <div key={`${g.title}-${gi}`}>
+                    <h3 className="mb-2 text-[15px] font-semibold text-blue">
+                      <Markdown variant="inline">{g.title}</Markdown>
+                    </h3>
                     <ul className="border-b border-border-default">
-                      {g.items.map((item) => (
-                        <li key={item} className="border-t border-border-default py-2.5 text-text-secondary">
-                          {item}
+                      {g.items.map((item, ii) => (
+                        <li key={ii} className="border-t border-border-default py-2.5 text-text-secondary">
+                          <Markdown variant="compact">{item}</Markdown>
                         </li>
                       ))}
                     </ul>
@@ -305,9 +310,9 @@ export function SessionPlayer({ course, session }: { course: Course; session: Co
                 In this session
               </h2>
               <ul className="border-b border-border-default">
-                {session.topics.map((topic) => (
-                  <li key={topic} className="border-t border-border-default py-2.5 text-text-secondary">
-                    {topic}
+                {session.topics.map((topic, ti) => (
+                  <li key={ti} className="border-t border-border-default py-2.5 text-text-secondary">
+                    <Markdown variant="compact">{topic}</Markdown>
                   </li>
                 ))}
               </ul>

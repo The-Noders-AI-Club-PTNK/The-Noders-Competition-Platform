@@ -1,7 +1,8 @@
 import { cache } from 'react';
 import { unstable_cache } from 'next/cache';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { createPublicClient } from '@/lib/supabase/public';
+import { createPublicClient, createServiceClient } from '@/lib/supabase/public';
+import { hasSupabaseAdminEnv } from '@/lib/supabase/mock';
 import { getCompetitionPhase, type CompetitionPhase } from '@/lib/utils/competition';
 import { rankContest } from '@/lib/leaderboard';
 
@@ -80,6 +81,20 @@ export const getTotalParticipants = unstable_cache(
     return (data as { total_count: number } | null)?.total_count ?? null;
   },
   ['total-participants-v1'],
+  { revalidate: LIST_TTL, tags: [CONTEST_TAG] }
+);
+
+/** Total registered users (aggregate count only), cached with the contest list. */
+export const getTotalUsers = unstable_cache(
+  async () => {
+    if (hasSupabaseAdminEnv()) {
+      const { count, error } = await createServiceClient().from('users').select('id', { count: 'exact', head: true });
+      if (!error && typeof count === 'number') return count;
+    }
+    const { data } = await createPublicClient().from('total_participants_count').select('total_count').maybeSingle();
+    return (data as { total_count: number } | null)?.total_count ?? 0;
+  },
+  ['total-users-v1'],
   { revalidate: LIST_TTL, tags: [CONTEST_TAG] }
 );
 

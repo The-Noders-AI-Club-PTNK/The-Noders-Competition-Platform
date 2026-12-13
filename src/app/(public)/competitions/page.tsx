@@ -8,8 +8,8 @@ import { PHASE_UI } from '@/lib/ui/phase';
 import { vnRange, shortCountdown } from '@/lib/ui/dates';
 import { CONTACT_INFO, metricShortName, metricArrow } from '@/lib/constants';
 import { cn } from '@/lib/utils/cn';
+import { Markdown } from '@/components/ui/Markdown';
 import Archive, { type ArchiveItem } from './Archive';
-import { plainText } from '@/lib/ui/text';
 
 export const metadata = { title: 'Competitions – The Noders Platform' };
 
@@ -144,7 +144,9 @@ function LiveCard({ c, myStatus, signedIn }: { c: CompetitionSummary; myStatus?:
               {name}
             </Link>
           </h3>
-          <p className="mt-3 line-clamp-3 max-w-[620px] text-text-secondary">{plainText(c.description)}</p>
+          <Markdown variant="compact" className="mt-3 max-w-[620px] text-text-secondary">
+            {c.description}
+          </Markdown>
         </div>
         <PhaseBars c={c} />
         <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">

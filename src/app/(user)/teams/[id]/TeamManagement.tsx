@@ -6,6 +6,7 @@ import { removeTeamMember, updateTeam, deleteTeam } from './actions';
 import { inviteUserToTeam, cancelTeamInvitation } from '../invitations/actions';
 import { buttonClasses } from '@/components/ui/Button';
 import { FIELD_CLASS } from '@/components/ui/Input';
+import MarkdownEditor from '@/components/admin/MarkdownEditor';
 import { cn } from '@/lib/utils/cn';
 
 type Result = { error?: string; success?: boolean; message?: string; redirect?: string } | undefined;
@@ -148,10 +149,20 @@ export function TeamDetailsForm({ teamId, name, description }: { teamId: string;
         <span className="text-sm font-semibold">Name</span>
         <input value={n} onChange={(e) => setN(e.target.value)} required minLength={3} maxLength={50} className={field} />
       </label>
-      <label className="flex flex-col gap-1.5">
-        <span className="text-sm font-semibold">About</span>
-        <textarea value={d} onChange={(e) => setD(e.target.value)} maxLength={500} rows={3} className={cn(field, 'h-auto py-3')} />
-      </label>
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="team-description" className="text-sm font-semibold">
+          About
+        </label>
+        <MarkdownEditor
+          id="team-description"
+          value={d}
+          onChange={setD}
+          variant="compact"
+          rows={3}
+          maxLength={500}
+          placeholder="About the team — supports Markdown"
+        />
+      </div>
       <span className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={busy || !dirty} className={buttonClasses({ variant: 'secondary' })}>
           {busy ? 'Saving…' : 'Save changes'}

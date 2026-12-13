@@ -1,9 +1,11 @@
+import { Fragment } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Metadata } from 'next';
 import { Lock } from 'lucide-react';
 import { PageBand } from '@/components/ui/PageBand';
 import { buttonClasses } from '@/components/ui/Button';
+import { Markdown } from '@/components/ui/Markdown';
 import { getCourses, getCurrentCourseViewer, type Course } from '@/lib/data/courses';
 import { WantAccessButton } from '@/components/education/WantAccessButton';
 import { CONTACT_INFO } from '@/lib/constants';
@@ -220,7 +222,9 @@ function CourseListing({
                 {course.title}
               </Link>
             </h3>
-            <p className="leading-relaxed text-text-secondary">{course.description}</p>
+            <Markdown variant="compact" className="text-text-secondary">
+              {course.description}
+            </Markdown>
             <dl className="grid grid-cols-3 gap-6 border-y border-[#2A2E37] py-[18px]">
               <div>
                 <dt className="text-[13px] text-text-muted">For</dt>
@@ -275,7 +279,7 @@ function CourseListing({
           </p>
           <ol data-reveal-group className="border-b border-border-default">
             {course.sessions.map((s) => (
-              <li key={s.id} className={cn('border-t border-border-default', isLocked && 'opacity-65')}>
+              <li key={s.id} className={cn('relative border-t border-border-default', isLocked && 'opacity-65')}>
                 {isLocked ? (
                   <div
                     aria-disabled="true"
@@ -289,34 +293,61 @@ function CourseListing({
                         <span>{s.title}</span>
                         <Lock className="h-4 w-4 shrink-0 text-text-disabled" aria-hidden />
                       </div>
-                      <div className="text-[15px] text-text-muted">{s.goal}</div>
+                      <Markdown variant="compact" noLinks className="text-[15px] text-text-muted">
+                        {s.goal}
+                      </Markdown>
                     </div>
                     {s.topics.length > 0 && (
                       <span className="min-w-0 flex-[1_1_300px] pt-[3px] text-sm text-text-disabled">
-                        {s.topics.join(' · ')}
+                        {s.topics.map((topic, ti) => (
+                          <Fragment key={ti}>
+                            {ti > 0 && ' · '}
+                            <Markdown variant="inline" noLinks>
+                              {topic}
+                            </Markdown>
+                          </Fragment>
+                        ))}
                       </span>
                     )}
                   </div>
                 ) : (
-                  <Link
-                    href={`/education/${course.slug}/session/${s.session_number}`}
-                    className="group flex flex-wrap gap-x-10 gap-y-3 py-[26px]"
-                  >
+                  <div className="group flex flex-wrap gap-x-10 gap-y-3 py-[26px]">
                     <span className="flex-[0_0_110px] pt-1 font-mono text-[13px] text-blue">
                       Session {String(s.session_number).padStart(2, '0')}
                     </span>
                     <div className="min-w-0 flex-[1_1_380px]">
                       <div className="mb-1 text-[19px] font-bold tracking-[-0.01em] text-text-primary transition-colors group-hover:text-blue">
-                        {s.title}
+                        <Link
+                          href={`/education/${course.slug}/session/${s.session_number}`}
+                          className="after:absolute after:inset-0 after:content-['']"
+                        >
+                          {s.title}
+                        </Link>
                       </div>
-                      <div className="text-[15px] text-text-tertiary">{s.goal}</div>
+                      <Markdown
+                        variant="compact"
+                        className="text-[15px] text-text-tertiary"
+                        linkClassName="relative z-10 text-blue underline underline-offset-2 hover:text-blue-soft"
+                      >
+                        {s.goal}
+                      </Markdown>
                     </div>
                     {s.topics.length > 0 && (
                       <span className="min-w-0 flex-[1_1_300px] pt-[3px] text-sm text-text-muted">
-                        {s.topics.join(' · ')}
+                        {s.topics.map((topic, ti) => (
+                          <Fragment key={ti}>
+                            {ti > 0 && ' · '}
+                            <Markdown
+                              variant="inline"
+                              linkClassName="relative z-10 text-blue underline underline-offset-2 hover:text-blue-soft"
+                            >
+                              {topic}
+                            </Markdown>
+                          </Fragment>
+                        ))}
                       </span>
                     )}
-                  </Link>
+                  </div>
                 )}
               </li>
             ))}

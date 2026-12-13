@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowDown, ArrowUp, Check, Globe, Lock, Pencil, Plus, Trash2, UserPlus, Users, X } from 'lucide-react';
 import { buttonClasses } from '@/components/ui/Button';
-import { FormSection, Field, ChoiceCards, FormMessage, ShortTextField, field, area } from '@/components/admin/FormBits';
+import { FormSection, Field, ChoiceCards, FormMessage, field, area } from '@/components/admin/FormBits';
+import MarkdownEditor from '@/components/admin/MarkdownEditor';
 import { slugifyCourseTitle, type CourseAccessMode, type CourseStatus } from '@/lib/courses/types';
 import { isValidCourseEmail, normalizeCourseEmail, parseAuthorizedEmailsInput } from '@/lib/courses/emails';
 import { cn } from '@/lib/utils/cn';
@@ -298,8 +299,19 @@ export default function CourseEditor({ mode, initial, save, below }: Props) {
       return;
     }
 
-    setBusy(true);
+    const missingGoalIdx = sessions.findIndex((s) => !s.goal.trim());
+    if (sessions.length > 0 && missingGoalIdx >= 0) {
+      setError(`Session ${missingGoalIdx + 1} needs a goal.`);
+      return;
+    }
+
     const fd = new FormData(e.currentTarget);
+    if (!((fd.get('description') as string) ?? '').trim()) {
+      setError('Course description is required.');
+      return;
+    }
+
+    setBusy(true);
     fd.set('slug', effectiveSlug);
     fd.set('status', status);
     fd.set('accessMode', accessMode);
@@ -432,13 +444,22 @@ export default function CourseEditor({ mode, initial, save, below }: Props) {
               </Field>
             </div>
 
-            <ShortTextField
-              id="description"
-              name="description"
+            <Field
               label="Description"
-              defaultValue={initial.description}
-              hint="One or two sentences shown on the Education page course card."
-            />
+              htmlFor="description"
+              required
+              hint="Shown on the Education page and course overview. Supports Markdown (headings, lists, links, images)."
+            >
+              <MarkdownEditor
+                id="description"
+                name="description"
+                defaultValue={initial.description}
+                variant="compact"
+                rows={5}
+                required
+                placeholder="Describe what this course covers, prerequisites, or key highlights. Supports Markdown."
+              />
+            </Field>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Course type" htmlFor="kind" required>
@@ -940,14 +961,20 @@ export default function CourseEditor({ mode, initial, save, below }: Props) {
                       </Field>
                     </div>
 
-                    <Field label="Goal" htmlFor={`${s.key}-goal`} required>
-                      <input
+                    <Field
+                      label="Goal"
+                      htmlFor={`${s.key}-goal`}
+                      required
+                      hint="Shown on the course syllabus and session header. Supports Markdown (headings, lists, links, images)."
+                    >
+                      <MarkdownEditor
                         id={`${s.key}-goal`}
                         value={s.goal}
-                        onChange={(e) => updateSession(idx, { goal: e.target.value })}
+                        onChange={(val) => updateSession(idx, { goal: val })}
+                        variant="compact"
+                        rows={3}
                         required
-                        className={field}
-                        placeholder="One sentence explaining what students get out of this session."
+                        placeholder="Explain what students get out of this session."
                       />
                     </Field>
 
@@ -976,7 +1003,7 @@ export default function CourseEditor({ mode, initial, save, below }: Props) {
                     <Field
                       label="Topics summary"
                       htmlFor={`${s.key}-topics`}
-                      hint="Comma or newline separated chips shown on the course syllabus."
+                      hint="Comma or newline separated chips shown on the course syllabus. Supports inline Markdown (**bold**, `code`, [link](url))."
                     >
                       <input
                         id={`${s.key}-topics`}
@@ -1081,15 +1108,16 @@ export default function CourseEditor({ mode, initial, save, below }: Props) {
                             value={g.title}
                             onChange={(e) => updateTopicGroup(idx, gi, { title: e.target.value })}
                             className={field}
-                            placeholder="Group heading (e.g. Overview, Hands-on)"
+                            placeholder="Group heading (e.g. Overview, Hands-on — supports inline Markdown)"
                           />
-                          <textarea
-                            aria-label={`Group ${gi + 1} items (one per line)`}
+                          <MarkdownEditor
+                            id={`${s.key}-tg-${gi}-items`}
                             value={g.itemsText}
-                            onChange={(e) => updateTopicGroup(idx, gi, { itemsText: e.target.value })}
-                            rows={3}
-                            className={area}
-                            placeholder={'One bullet item per line\nWhat data science is\nThe 3 pillars: tables, vision, NLP'}
+                            onChange={(val) => updateTopicGroup(idx, gi, { itemsText: val })}
+                            variant="compact"
+                            rows={4}
+                            lineItems
+                            placeholder={'One item per line — supports Markdown\nWhat data science is\n[Resource link](https://...)\n![Diagram](https://...)'}
                           />
                         </div>
                       ))}

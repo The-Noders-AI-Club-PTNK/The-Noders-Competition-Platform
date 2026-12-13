@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { createClient, getServerUser } from '@/lib/supabase/server';
 import { PageBand } from '@/components/ui/PageBand';
 import { Avatar } from '@/components/ui/Avatar';
+import { Markdown } from '@/components/ui/Markdown';
 import { InviteCard, CancelInvite, RemoveMember, TeamDetailsForm, DeleteTeamCard } from './TeamManagement';
 import { getCompetitionPhase } from '@/lib/utils/competition';
 import { splitTitle } from '@/lib/data/competitions';
@@ -57,7 +58,11 @@ export default async function TeamDetailPage({ params }: { params: { id: string 
         title={team.name}
         description={
           <>
-            {team.description && <p className="mb-2">{team.description}</p>}
+            {team.description && (
+              <Markdown variant="compact" tone="navy" className="mb-2">
+                {team.description}
+              </Markdown>
+            )}
             <p className="text-[15px] text-[#9FB1D6]">
               {sorted.length} member{sorted.length === 1 ? '' : 's'} · led by {leaderName} · since {vnDate(team.created_at)}
             </p>
@@ -96,7 +101,11 @@ export default async function TeamDetailPage({ params }: { params: { id: string 
                           <span className={cn('block text-sm', lead ? 'text-amber' : 'text-text-muted')}>{lead ? 'Leader' : `Joined ${vnDate(m.joined_at)}`}</span>
                         </span>
                       </span>
-                      {u?.bio && <p className="line-clamp-2 text-sm text-text-tertiary">{u.bio}</p>}
+                      {u?.bio && (
+                        <Markdown variant="compact" className="text-sm text-text-tertiary">
+                          {u.bio}
+                        </Markdown>
+                      )}
                       {(isLeader || isMember) && u?.email && <span className="truncate font-mono text-[13px] text-text-muted">{u.email}</span>}
                       {isLeader && !lead && <RemoveMember teamId={team.id} userId={m.user_id} name={name} />}
                     </li>

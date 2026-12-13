@@ -144,7 +144,11 @@ export default async function PracticeProblemPage({ params }: Props) {
                 {problem.difficulty && <span className="rounded-md bg-teal/15 px-2.5 py-0.5 text-[13px] font-semibold capitalize text-teal-soft">{problem.difficulty}</span>}
               </div>
               <h1 className="text-balance text-[2.125rem] font-bold leading-[1.08] tracking-[-0.03em] sm:text-[2.625rem] lg:text-[3rem]">{problem.title}</h1>
-              {problem.description && <p className="mt-4 line-clamp-4 max-w-[600px] text-base text-navy-text sm:text-lg">{plainText(problem.description)}</p>}
+              {problem.description && (
+                <Markdown variant="compact" tone="navy" className="mt-4 max-w-[600px] text-base text-navy-text sm:text-lg">
+                  {problem.description}
+                </Markdown>
+              )}
             </div>
             <div className="w-full min-w-0 lg:w-[400px] lg:shrink-0">
               <div className={cn('flex flex-col gap-3 rounded-2xl p-6 shadow-lift', STRONG[domain])}>
@@ -191,7 +195,13 @@ export default async function PracticeProblemPage({ params }: Props) {
         <h2 className="h-section mb-6">The problem</h2>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
           <article className="min-w-0 flex-1 rounded-[18px] bg-bg-surface p-6 sm:p-8">
-            {problem.problem_statement ? <Markdown accent={d.text}>{problem.problem_statement}</Markdown> : <p className="text-text-tertiary">{problem.description || 'No problem statement yet.'}</p>}
+            {problem.problem_statement ? (
+              <Markdown accent={d.text}>{problem.problem_statement}</Markdown>
+            ) : problem.description ? (
+              <Markdown accent={d.text}>{problem.description}</Markdown>
+            ) : (
+              <p className="text-text-tertiary">No problem statement yet.</p>
+            )}
           </article>
           <aside className="flex w-full min-w-0 flex-col gap-4 lg:sticky lg:top-[140px] lg:w-[360px] lg:shrink-0">
             <div className={cn('flex min-w-0 flex-col gap-4 rounded-[18px] p-6 [overflow-wrap:anywhere]', d.bg)}>

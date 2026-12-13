@@ -8,8 +8,8 @@ import { metricShortName, metricArrow } from '@/lib/constants';
 import { metricDecimals } from '@/lib/leaderboard';
 import { vnDay } from '@/lib/ui/dates';
 import { cn } from '@/lib/utils/cn';
-import { plainText } from '@/lib/ui/text';
 import { podiumName } from '@/lib/ui/text';
+import { Markdown } from '@/components/ui/Markdown';
 
 export interface ArchiveItem {
   id: string;
@@ -78,7 +78,9 @@ export default function Archive({ items }: { items: ArchiveItem[] }) {
                 </div>
                 <div>
                   <h3 className="text-xl font-bold leading-[1.2] tracking-[-0.015em] sm:text-2xl">{name}</h3>
-                  <p className="mt-2 line-clamp-2 max-w-[620px] text-text-secondary">{plainText(c.description)}</p>
+                  <Markdown variant="compact" className="mt-2 max-w-[620px] text-text-secondary">
+                    {c.description}
+                  </Markdown>
                 </div>
                 <dl className="flex flex-wrap gap-2.5">
                   <Stat k="participants" v={c.participants} muted={tint.muted} />

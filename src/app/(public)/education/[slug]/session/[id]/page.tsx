@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { getCourseBySlug, getCurrentCourseViewer } from '@/lib/data/courses';
 import { SessionPlayer } from '@/components/education/SessionPlayer';
 import { RestrictedSessionView } from '@/components/education/RestrictedSessionView';
+import { plainText } from '@/lib/ui/text';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -25,7 +26,7 @@ export async function generateMetadata({
 
   return {
     title: `Session ${session.session_number}: ${session.title} — ${course.short_title}`,
-    description: `${session.goal} Slides, recording, notes and practice notebook.`,
+    description: `${plainText(session.goal)} Slides, recording, notes and practice notebook.`.slice(0, 160),
   };
 }
 

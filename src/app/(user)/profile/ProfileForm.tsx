@@ -6,6 +6,8 @@ import { updateProfile } from './actions';
 import { Avatar } from '@/components/ui/Avatar';
 import { buttonClasses } from '@/components/ui/Button';
 import { FIELD_CLASS } from '@/components/ui/Input';
+import { Markdown } from '@/components/ui/Markdown';
+import MarkdownEditor from '@/components/admin/MarkdownEditor';
 import { cn } from '@/lib/utils/cn';
 
 const field = cn(FIELD_CLASS, 'border-border-subtle');
@@ -40,14 +42,21 @@ export default function ProfileForm({ name, bio, teamName, teamSize }: { name: s
           <input value={n} onChange={(e) => setN(e.target.value)} required minLength={2} maxLength={80} autoComplete="name" className={field} />
           <span className="text-sm text-text-muted">Shown on leaderboards and team pages. Use your real name.</span>
         </label>
-        <label className="flex flex-col gap-1.5">
-          <span className="flex items-baseline justify-between gap-3 text-sm font-semibold">
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="profile-bio" className="text-sm font-semibold">
             Bio
-            <span className="font-mono text-xs font-normal text-text-muted">{b.length}/200</span>
-          </span>
-          <textarea value={b} onChange={(e) => setB(e.target.value)} maxLength={200} rows={3} placeholder="e.g. Grade 11, PTNK. Into NLP." className={cn(field, 'h-auto py-3')} />
-          <span className="text-sm text-text-muted">Shown on team pages.</span>
-        </label>
+          </label>
+          <MarkdownEditor
+            id="profile-bio"
+            value={b}
+            onChange={setB}
+            variant="compact"
+            rows={3}
+            maxLength={500}
+            placeholder="e.g. Grade 11, PTNK. Into NLP. [GitHub](https://github.com/…)"
+          />
+          <span className="text-sm text-text-muted">Shown on team pages. Supports basic Markdown.</span>
+        </div>
         <span className="flex flex-wrap items-center gap-3">
           <button type="submit" disabled={busy || !dirty || n.trim().length < 2} className={buttonClasses({ variant: 'primary' })}>
             {busy ? 'Saving…' : 'Save profile'}
@@ -81,7 +90,13 @@ export default function ProfileForm({ name, bio, teamName, teamSize }: { name: s
                 <span className="block text-sm text-text-muted">{teamName ? `${teamName} · ${teamSize} member${teamSize === 1 ? '' : 's'}` : 'Member'}</span>
               </span>
             </span>
-            {b.trim() ? <p className="line-clamp-2 text-sm text-text-tertiary">{b}</p> : <p className="text-sm italic text-text-disabled">No bio yet</p>}
+            {b.trim() ? (
+              <Markdown variant="compact" className="text-sm text-text-tertiary">
+                {b}
+              </Markdown>
+            ) : (
+              <p className="text-sm italic text-text-disabled">No bio yet</p>
+            )}
           </div>
         </div>
       </aside>

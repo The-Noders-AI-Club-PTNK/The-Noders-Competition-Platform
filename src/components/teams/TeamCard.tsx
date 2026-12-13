@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Avatar } from '@/components/ui/Avatar';
+import { Markdown } from '@/components/ui/Markdown';
 import { splitTitle } from '@/lib/data/competitions';
 import { PHASE_UI } from '@/lib/ui/phase';
 import type { MyTeam, MyRegistration } from '@/lib/data/user';
@@ -21,7 +22,17 @@ export default function TeamCard({ team: t, tint, contests }: { team: MyTeam; ti
           </h3>
           <span className={cn('shrink-0 rounded-full px-2.5 py-1 text-[13px] font-semibold', t.isLeader ? 'bg-amber/15 text-amber' : 'bg-teal/15 text-teal')}>{t.isLeader ? 'Leader' : 'Member'}</span>
         </div>
-        <p className={cn('line-clamp-2 text-[15px]', t.description ? 'text-text-secondary' : 'italic text-text-muted')}>{t.description || 'No description yet.'}</p>
+        {t.description ? (
+          <Markdown
+            variant="compact"
+            className="text-[15px] text-text-secondary"
+            linkClassName="relative z-10 text-blue underline underline-offset-2 hover:text-blue-soft"
+          >
+            {t.description}
+          </Markdown>
+        ) : (
+          <p className="text-[15px] italic text-text-muted">No description yet.</p>
+        )}
       </div>
 
       <div className="flex items-center gap-3 border-t border-white/[0.06] px-6 py-4">

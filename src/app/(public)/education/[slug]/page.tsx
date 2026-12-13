@@ -2,6 +2,7 @@ import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getCourseBySlug, getCurrentCourseViewer } from '@/lib/data/courses';
 import { CourseDetail } from '@/components/education/CourseDetail';
+import { plainText } from '@/lib/ui/text';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -16,7 +17,7 @@ export async function generateMetadata({
 
   return {
     title: `${course.title} – Education – The Noders Platform`,
-    description: course.description,
+    description: plainText(course.description).slice(0, 160),
   };
 }
 

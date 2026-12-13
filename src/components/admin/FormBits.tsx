@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
 import { FIELD_CLASS } from '@/components/ui/Input';
+import MarkdownEditor from '@/components/admin/MarkdownEditor';
 import { cn } from '@/lib/utils/cn';
 
 export const field = cn(FIELD_CLASS, 'border-border-subtle');
@@ -69,25 +69,26 @@ export function ChoiceCards<T extends string>({
 }
 
 /**
- * Plain-text summary field with a soft length guide. Shown on cards and in the
- * page header, so it stays one or two sentences and carries no formatting.
+ * Summary field with Markdown support and a soft length guide. Shown on cards
+ * and in the page header.
  */
 export function ShortTextField({ id, name, label, defaultValue, recommended = 220, hint }: { id: string; name: string; label: string; defaultValue: string; recommended?: number; hint: string }) {
-  const [len, setLen] = useState(defaultValue.length);
-  const over = len > recommended;
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <span className="flex items-baseline justify-between gap-3">
-        <label htmlFor={id} className="text-sm font-semibold">
-          {label}
-          <span className="text-amber"> *</span>
-        </label>
-        <span className={cn('font-mono text-xs', over ? 'text-amber' : 'text-text-muted')}>
-          {len}/{recommended}
-        </span>
-      </span>
-      <textarea id={id} name={name} defaultValue={defaultValue} required rows={3} onChange={(e) => setLen(e.target.value.length)} className={area} />
-      <span className={cn('text-sm', over ? 'text-amber' : 'text-text-muted')}>{over ? 'Longer than recommended; it will be shortened on cards.' : hint}</span>
+      <label htmlFor={id} className="text-sm font-semibold">
+        {label}
+        <span className="text-amber"> *</span>
+      </label>
+      <MarkdownEditor
+        id={id}
+        name={name}
+        defaultValue={defaultValue}
+        variant="compact"
+        rows={3}
+        recommendedLength={recommended}
+        required
+      />
+      <span className="text-sm text-text-muted">{hint}</span>
     </div>
   );
 }

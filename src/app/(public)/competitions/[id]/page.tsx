@@ -173,7 +173,9 @@ export default async function CompetitionDetailPage({ params }: PageProps) {
                 {fourPhase ? '4 phases' : '3 phases'} · {ended ? `ended ${vnDate(endAt)}` : ui.label.toLowerCase()}
               </p>
               <h1 className="text-balance text-[2.125rem] font-bold leading-[1.08] tracking-[-0.03em] sm:text-[2.625rem] lg:text-[3rem]">{competition.title}</h1>
-              <p className="mt-5 line-clamp-4 max-w-[600px] text-base text-navy-text sm:text-lg">{plainText(competition.description)}</p>
+              <Markdown variant="compact" tone="navy" className="mt-5 max-w-[600px] text-base text-navy-text sm:text-lg">
+                {competition.description}
+              </Markdown>
               <div className="mt-7 flex flex-wrap gap-3 lg:mt-auto lg:pt-7">
                 <a href="#problem" className={buttonClasses({ size: 'lg', className: 'bg-white text-navy-deep' })}>
                   Read the problem
