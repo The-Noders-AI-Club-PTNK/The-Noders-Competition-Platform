@@ -24,12 +24,22 @@ export interface PracticeDraft {
   daily_submission_limit: number;
   total_submission_limit: number;
   max_file_size_mb: number;
+  course_id: string | null;
+  session_number: number | null;
+  visibility: 'public' | 'course';
+}
+
+export interface CourseOption {
+  id: string;
+  short_title: string;
+  course_sessions: { session_number: number; title: string }[];
 }
 
 interface Props {
   mode: 'create' | 'edit';
   initial: PracticeDraft;
   tags: { id: string; name: string; slug: string }[];
+  courses: CourseOption[];
   initialTagIds: string[];
   /** Current answer key file name (edit mode). */
   currentKey?: string | null;
@@ -39,16 +49,21 @@ interface Props {
 
 const fileInput = cn(field, 'cursor-pointer py-2.5 file:mr-3 file:rounded-md file:border-0 file:bg-bg-raised file:px-3 file:py-1.5 file:text-sm file:text-text-primary');
 
-export default function PracticeEditor({ mode, initial, tags, initialTagIds, currentKey, save, below }: Props) {
+export default function PracticeEditor({ mode, initial, tags, courses, initialTagIds, currentKey, save, below }: Props) {
   const router = useRouter();
   const [metric, setMetric] = useState<Metric>(initial.scoring_metric);
   const [level, setLevel] = useState<Level>(initial.difficulty ?? '');
   const [tagIds, setTagIds] = useState<string[]>(initialTagIds);
+  const [courseId, setCourseId] = useState(initial.course_id ?? '');
+  const [session, setSession] = useState(initial.session_number ? String(initial.session_number) : '');
+  const [visibility, setVisibility] = useState<'public' | 'course'>(initial.course_id ? initial.visibility : 'course');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   const chosen = tags.filter((t) => tagIds.includes(t.id));
   const domain = DOMAIN_UI[domainFromTags(chosen)];
+  const course = courses.find((c) => c.id === courseId);
+  const sessions = [...(course?.course_sessions ?? [])].sort((a, b) => a.session_number - b.session_number);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -149,7 +164,59 @@ Describe the task, the data and the evaluation." />
             </p>
           </FormSection>
 
-          <FormSection n={4} title="Data, limits and answer key" tone="amber">
+          <FormSection n={4} title="Course homework" sub="Attach the problem to a course to use it as homework." tone="blue">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Course" htmlFor="courseId">
+                <select
+                  id="courseId"
+                  name="courseId"
+                  value={courseId}
+                  onChange={(e) => {
+                    setCourseId(e.target.value);
+                    setSession('');
+                  }}
+                  className={field}
+                >
+                  <option value="">None, general practice</option>
+                  {courses.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.short_title}
+                    </option>
+                  ))}
+                  {courseId && !course && <option value={courseId}>Deleted course</option>}
+                </select>
+              </Field>
+              {courseId && (
+                <Field label="Session" htmlFor="sessionNumber">
+                  <select id="sessionNumber" name="sessionNumber" value={session} onChange={(e) => setSession(e.target.value)} className={field}>
+                    <option value="">Whole course</option>
+                    {sessions.map((s) => (
+                      <option key={s.session_number} value={s.session_number}>
+                        {s.session_number}. {s.title}
+                      </option>
+                    ))}
+                    {session && !sessions.some((s) => String(s.session_number) === session) && <option value={session}>{session}. (removed)</option>}
+                  </select>
+                </Field>
+              )}
+            </div>
+            {courseId && (
+              <Field label="Who can open it">
+                <ChoiceCards
+                  name="visibility"
+                  value={visibility}
+                  onChange={setVisibility}
+                  columns={2}
+                  options={[
+                    { value: 'course', label: 'Course only', sub: 'People with access to the course' },
+                    { value: 'public', label: 'Public', sub: 'Everyone, also listed in Practice' },
+                  ]}
+                />
+              </Field>
+            )}
+          </FormSection>
+
+          <FormSection n={5} title="Data, limits and answer key" tone="amber">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Dataset link" htmlFor="datasetUrl">
                 <input id="datasetUrl" name="datasetUrl" type="url" defaultValue={initial.dataset_url ?? ''} placeholder="https://…" className={field} />
@@ -189,6 +256,7 @@ Describe the task, the data and the evaluation." />
             <li>{SCORING_METRIC_INFO[metric].name}</li>
             <li>{level ? level[0].toUpperCase() + level.slice(1) : 'No level set'}</li>
             <li>{chosen.length ? chosen.map((t) => t.name).join(', ') : 'No tags'}</li>
+            <li>{courseId ? `${course?.short_title ?? 'Deleted course'} · ${visibility === 'course' ? 'Course only' : 'Public'}` : 'General practice'}</li>
           </ul>
           <FormMessage error={error} />
           <button type="submit" form="practice-form" disabled={busy} className={buttonClasses({ variant: 'primary', size: 'lg', className: 'mt-1 w-full' })}>
@@ -214,4 +282,7 @@ export const EMPTY_PRACTICE: PracticeDraft = {
   daily_submission_limit: DEFAULT_PRACTICE_LIMITS.DAILY,
   total_submission_limit: DEFAULT_PRACTICE_LIMITS.TOTAL,
   max_file_size_mb: DEFAULT_PRACTICE_LIMITS.MAX_FILE_SIZE_MB,
+  course_id: null,
+  session_number: null,
+  visibility: 'public',
 };

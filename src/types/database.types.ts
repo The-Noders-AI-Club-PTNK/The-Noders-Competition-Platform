@@ -356,6 +356,9 @@ export interface Database {
           created_at: string;
           updated_at: string;
           deleted_at: string | null;
+          course_id: string | null;
+          session_number: number | null;
+          visibility: 'public' | 'course';
         };
         Insert: {
           id?: string;
@@ -373,6 +376,9 @@ export interface Database {
           created_at?: string;
           updated_at?: string;
           deleted_at?: string | null;
+          course_id?: string | null;
+          session_number?: number | null;
+          visibility?: 'public' | 'course';
         };
         Update: {
           id?: string;
@@ -390,6 +396,9 @@ export interface Database {
           created_at?: string;
           updated_at?: string;
           deleted_at?: string | null;
+          course_id?: string | null;
+          session_number?: number | null;
+          visibility?: 'public' | 'course';
         };
       };
       practice_problem_tags: {

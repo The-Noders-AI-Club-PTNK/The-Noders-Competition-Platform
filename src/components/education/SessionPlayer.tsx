@@ -3,9 +3,11 @@
 import { useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { Course, CourseSession } from '@/lib/data/courses';
+import type { PracticeSummary } from '@/lib/data/practice';
 import { resolveMaterialEmbedUrl } from '@/lib/courses/embed';
 import { Markdown } from '@/components/ui/Markdown';
 import { cn } from '@/lib/utils/cn';
+import { HomeworkList } from './HomeworkList';
 import { VideoPlayer, youtubeIdFromUrl } from './VideoPlayer';
 
 type Tab = 'video' | 'slides' | 'notes';
@@ -27,7 +29,7 @@ function embedUrl(tab: Tab, s: CourseSession): string | null {
 }
 
 /** Course player matching The-Noders-PTNK's SessionPlayer: outline on the left, active material in the middle. */
-export function SessionPlayer({ course, session }: { course: Course; session: CourseSession }) {
+export function SessionPlayer({ course, session, homework = [] }: { course: Course; session: CourseSession; homework?: PracticeSummary[] }) {
   const baseId = useId();
   const available = TABS.filter((t) => Boolean(session.materials[t.id]));
   const [tab, setTab] = useState<Tab>(available[0]?.id ?? 'video');
@@ -276,6 +278,13 @@ export function SessionPlayer({ course, session }: { course: Course; session: Co
                   : 'Open notebook ↗'}
               </span>
             </a>
+          )}
+
+          {homework.length > 0 && (
+            <div className="mt-14">
+              <h2 className="mb-[18px] text-[22px] font-bold tracking-[-0.015em] text-text-primary">Homework</h2>
+              <HomeworkList items={homework} />
+            </div>
           )}
 
           {session.topic_groups.length > 0 ? (

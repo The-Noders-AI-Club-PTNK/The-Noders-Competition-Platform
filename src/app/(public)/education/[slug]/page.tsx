@@ -1,6 +1,7 @@
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getCourseBySlug, getCurrentCourseViewer } from '@/lib/data/courses';
+import { getCourseHomework } from '@/lib/data/practice';
 import { CourseDetail } from '@/components/education/CourseDetail';
 import { plainText } from '@/lib/ui/text';
 
@@ -27,10 +28,12 @@ export default async function CourseDetailPage({ params }: { params: { slug: str
     getCurrentCourseViewer(),
   ]);
   if (!course) notFound();
+  const homework = await getCourseHomework(course.id, viewer.userId);
 
   return (
     <CourseDetail
       course={course}
+      homework={homework}
       isSignedIn={Boolean(viewer.userId)}
       userEmail={viewer.email}
     />

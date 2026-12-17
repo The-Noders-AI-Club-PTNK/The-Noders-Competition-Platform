@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { PRACTICE_TAG } from '@/lib/data/practice';
+import { parseHomeworkFields } from '@/lib/practice/homework';
 
 const db = (supabase: any) => supabase as any;
 
@@ -52,6 +53,9 @@ export async function createPracticeProblem(formData: FormData) {
     return { error: 'Invalid difficulty level' };
   }
 
+  const homework = await parseHomeworkFields(supabase, formData);
+  if (homework.error !== null) return { error: homework.error };
+
   // Create problem
   const { data: problem, error: insertError } = await db(supabase)
     .from('practice_problems')
@@ -67,6 +71,7 @@ export async function createPracticeProblem(formData: FormData) {
       total_submission_limit: totalLimit,
       max_file_size_mb: maxFileSizeMb,
       created_by: user.id,
+      ...homework.fields,
     })
     .select()
     .single();

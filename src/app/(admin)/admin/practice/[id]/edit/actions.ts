@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { PRACTICE_TAG } from '@/lib/data/practice';
+import { parseHomeworkFields } from '@/lib/practice/homework';
 
 async function requireAdmin() {
   const supabase = await createClient();
@@ -39,6 +40,9 @@ export async function updatePracticeProblem(id: string, formData: FormData) {
   const validMetrics = ['f1_score', 'accuracy', 'precision', 'recall', 'mae', 'rmse'];
   if (!scoringMetric || !validMetrics.includes(scoringMetric)) return { error: 'Invalid scoring metric' };
 
+  const homework = await parseHomeworkFields(supabase, formData);
+  if (homework.error !== null) return { error: homework.error };
+
   // Update problem
   const { error: updateError } = await db(supabase)
     .from('practice_problems')
@@ -53,6 +57,7 @@ export async function updatePracticeProblem(id: string, formData: FormData) {
       daily_submission_limit: dailyLimit,
       total_submission_limit: totalLimit,
       max_file_size_mb: maxFileSizeMb,
+      ...homework.fields,
     })
     .eq('id', id);
 

@@ -19,7 +19,11 @@ const LEVELS = [
 
 const DOT: Record<Domain, string> = { nlp: 'bg-violet', cv: 'bg-amber', tabular: 'bg-teal', other: 'bg-text-muted' };
 
-export default function PracticeBrowser({ problems, signedIn }: { problems: PracticeSummary[]; signedIn: boolean }) {
+export default function PracticeBrowser({ problems: all, signedIn }: { problems: PracticeSummary[]; signedIn: boolean }) {
+  const general = useMemo(() => all.filter((p) => !p.course), [all]);
+  const byCourse = useMemo(() => all.filter((p) => p.course), [all]);
+  const [section, setSection] = useState<'general' | 'course'>('general');
+  const problems = section === 'course' ? byCourse : general;
   const [domain, setDomain] = useState<Domain | 'all'>('all');
   const [level, setLevel] = useState<(typeof LEVELS)[number]['id']>('all');
   const [q, setQ] = useState('');
@@ -35,11 +39,47 @@ export default function PracticeBrowser({ problems, signedIn }: { problems: Prac
   }, [problems, domain, level, q]);
 
   const presentDomains = DOMAIN_ORDER.filter((d) => problems.some((p) => p.domain === d));
-  const groups = DOMAIN_ORDER.map((d) => ({ d, items: shown.filter((p) => p.domain === d) })).filter((g) => g.items.length > 0);
+  const groups: { key: string; label: string; d: Domain; href?: string; items: PracticeSummary[] }[] =
+    section === 'course'
+      ? [...new Map(shown.map((p) => [p.course!.id, p.course!])).values()].map((c) => ({
+          key: c.id,
+          label: c.title,
+          d: 'other' as const,
+          href: `/education/${c.slug}`,
+          items: shown.filter((p) => p.course!.id === c.id).sort((a, b) => (a.sessionNumber ?? Infinity) - (b.sessionNumber ?? Infinity)),
+        }))
+      : DOMAIN_ORDER.map((d) => ({ key: d, label: DOMAIN_UI[d].label, d, items: shown.filter((p) => p.domain === d) })).filter((g) => g.items.length > 0);
   const filtering = domain !== 'all' || level !== 'all' || q.trim() !== '';
+
+  function openSection(next: 'general' | 'course') {
+    setSection(next);
+    setDomain('all');
+    setLevel('all');
+  }
 
   return (
     <>
+      {byCourse.length > 0 && (
+        <div role="group" aria-label="Section" className="mb-6 flex w-fit gap-1.5 rounded-lg bg-bg-surface p-1">
+          {(
+            [
+              ['general', 'General', general.length],
+              ['course', 'By course', byCourse.length],
+            ] as const
+          ).map(([id, label, n]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={section === id}
+              onClick={() => openSection(id)}
+              className={cn('min-h-[40px] rounded-md px-4 text-[15px] font-semibold transition-colors', section === id ? 'bg-navy text-white' : 'text-text-tertiary hover:text-text-primary')}
+            >
+              {label} <span className="font-mono text-xs opacity-70">{n}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Filters — wrap freely on narrow screens */}
       <div className="mb-7 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-7">
@@ -98,19 +138,25 @@ export default function PracticeBrowser({ problems, signedIn }: { problems: Prac
 
       {/* Domain panels: a panel with several problems takes the full row; single-problem panels pair up on desktop. */}
       <div className="flex flex-wrap gap-5">
-        {groups.map(({ d, items }) => {
+        {groups.map(({ key, label, d, href, items }) => {
           const ui = DOMAIN_UI[d];
           const full = items.length > 1 || groups.length === 1;
           return (
             <section data-reveal
-              key={d}
-              aria-label={ui.label}
+              key={key}
+              aria-label={label}
               className={cn('flex w-full min-w-0 flex-col gap-4 rounded-[18px] p-5 sm:p-7', ui.bg, !full && 'lg:w-[calc(50%-10px)]')}
             >
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <h2 className="h-card flex items-center gap-2.5">
                   <span className={cn('h-2.5 w-2.5 rounded-full', DOT[d])} aria-hidden />
-                  {ui.label}
+                  {href ? (
+                    <Link href={href} className="hover:underline">
+                      {label}
+                    </Link>
+                  ) : (
+                    label
+                  )}
                 </h2>
                 <span className={cn('text-sm', ui.muted)}>
                   {items.length} problem{items.length > 1 ? 's' : ''}
@@ -189,7 +235,7 @@ function ProblemCard({ p, signedIn }: { p: PracticeSummary; signedIn: boolean })
   return (
     <Link href={`/practice/${p.id}`} className="lift group flex flex-col gap-3 rounded-2xl bg-black/30 p-5 text-text-primary">
       <span className="flex justify-between gap-3 text-[13px]">
-        <span className={cn('min-w-0 truncate', ui.muted)}>{topic || ui.label}</span>
+        <span className={cn('min-w-0 truncate', ui.muted)}>{p.sessionNumber ? `Session ${p.sessionNumber} · ` : ''}{topic || ui.label}</span>
         {p.difficulty && <span className="shrink-0 font-semibold capitalize text-teal">{p.difficulty}</span>}
       </span>
       <span className="text-lg font-bold leading-snug tracking-[-0.01em] group-hover:underline group-hover:decoration-1 group-hover:underline-offset-4">{p.title}</span>

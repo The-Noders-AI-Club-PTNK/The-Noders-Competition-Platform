@@ -1,8 +1,8 @@
 import Link from 'next/link';
-import { createClient, getServerUser } from '@/lib/supabase/server';
+import { getServerUser } from '@/lib/supabase/server';
 import { PageBand } from '@/components/ui/PageBand';
 import { buttonClasses } from '@/components/ui/Button';
-import { getPracticeSummaries } from '@/lib/data/practice';
+import { getCourseOnlySummaries, getPracticeSummaries } from '@/lib/data/practice';
 import ProgressRing from '@/components/practice/ProgressRing';
 import PracticeBrowser from './PracticeBrowser';
 
@@ -10,9 +10,9 @@ export const metadata = { title: 'Practice – The Noders Platform' };
 
 export default async function PracticePage() {
   const user = await getServerUser();
-  const supabase = user ? await createClient() : undefined;
 
-  const problems = await getPracticeSummaries(supabase, user?.id);
+  const [open, courseOnly] = await Promise.all([getPracticeSummaries(undefined, user?.id), getCourseOnlySummaries(user?.id)]);
+  const problems = [...courseOnly, ...open];
   const tried = problems.filter((p) => p.yourBest !== null).length;
   const starter = [...problems].sort((a, b) => b.solvers - a.solvers)[0];
 

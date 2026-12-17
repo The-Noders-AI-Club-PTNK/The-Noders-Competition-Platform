@@ -2,10 +2,12 @@ import { Fragment } from 'react';
 import Link from 'next/link';
 import { Lock } from 'lucide-react';
 import type { Course, CourseSession } from '@/lib/data/courses';
+import type { PracticeSummary } from '@/lib/data/practice';
 import { CONTACT_INFO } from '@/lib/constants';
 import { buttonClasses } from '@/components/ui/Button';
 import { Markdown } from '@/components/ui/Markdown';
 import { cn } from '@/lib/utils/cn';
+import { HomeworkList } from './HomeworkList';
 import { WantAccessButton } from './WantAccessButton';
 
 const MATERIALS: { key: keyof CourseSession['materials']; label: string; icon: string }[] = [
@@ -17,6 +19,7 @@ const MATERIALS: { key: keyof CourseSession['materials']; label: string; icon: s
 
 interface CourseDetailProps {
   course: Course;
+  homework?: PracticeSummary[];
   isSignedIn?: boolean;
   userEmail?: string | null;
 }
@@ -29,11 +32,14 @@ interface CourseDetailProps {
  */
 export function CourseDetail({
   course,
+  homework = [],
   isSignedIn = false,
   userEmail = null,
 }: CourseDetailProps) {
   const sessions = course.sessions;
   const firstSession = sessions[0];
+  // Homework for the whole course, or for a session that no longer exists
+  const courseHomework = homework.filter((h) => !sessions.some((s) => s.session_number === h.sessionNumber));
   const isRestricted = course.access_mode === 'restricted';
   const isLocked = isRestricted && !course.has_access;
 
@@ -355,10 +361,21 @@ export function CourseDetail({
                           );
                         })}
                       </div>
+                      {homework.some((h) => h.sessionNumber === s.session_number) && (
+                        <div className="mt-4">
+                          <HomeworkList items={homework.filter((h) => h.sessionNumber === s.session_number)} />
+                        </div>
+                      )}
                     </div>
                   </li>
                 ))}
               </ol>
+            )}
+            {courseHomework.length > 0 && (
+              <div className="mt-12">
+                <h2 className="h-section mb-5">Course homework</h2>
+                <HomeworkList items={courseHomework} />
+              </div>
             )}
           </div>
 

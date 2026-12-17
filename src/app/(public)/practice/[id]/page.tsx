@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import Link from 'next/link';
 import { Crown } from 'lucide-react';
 import { createClient, getServerUser } from '@/lib/supabase/server';
@@ -9,7 +9,7 @@ import { Markdown } from '@/components/ui/Markdown';
 import { Badge } from '@/components/ui/Badge';
 import { SCORING_METRIC_INFO, metricShortName, metricArrow } from '@/lib/constants';
 import { metricDecimals, higherIsBetter } from '@/lib/leaderboard';
-import { getPracticeSummaries, getPracticeProblem, getPracticeBoard } from '@/lib/data/practice';
+import { getCourseOnlySummaries, getPracticeSummaries, getPracticeProblem, getPracticeBoard, practiceCourse } from '@/lib/data/practice';
 import { getPracticeExpectedHeaders } from '@/lib/data/answerHeaders';
 import { DOMAIN_UI, domainFromTags, prettyTag, type Domain } from '@/lib/ui/phase';
 import { vnDayStart, vnDateTime } from '@/lib/ui/dates';
@@ -40,7 +40,13 @@ export default async function PracticeProblemPage({ params }: Props) {
   // Problem (cached, shared with generateMetadata) and the session load together.
   const [problem, user] = await Promise.all([getPracticeProblem(id), getServerUser()]);
 
-  if (!problem) notFound();
+  if (!problem) {
+    // It may be course homework that a signed-out student can open after signing in
+    if (!user) redirect(`/login?redirect=/practice/${id}`);
+    notFound();
+  }
+  const courseOnly = problem.visibility === 'course';
+  const course = practiceCourse(problem);
   const supabase = await createClient();
 
   const tags: { id: string; name: string; slug: string }[] = (problem.practice_problem_tags ?? []).map((pt: any) => pt.practice_tags).filter(Boolean);
@@ -51,7 +57,7 @@ export default async function PracticeProblemPage({ params }: Props) {
   const metricInfo = SCORING_METRIC_INFO[problem.scoring_metric as keyof typeof SCORING_METRIC_INFO];
 
   const [publicBoard, { data: mineRaw }, { count: todayCount }, others, expectedHeaders] = await Promise.all([
-    getPracticeBoard(id, hib),
+    getPracticeBoard(id, hib, courseOnly),
     user
       ? supabase
           .from('practice_submissions')
@@ -70,7 +76,7 @@ export default async function PracticeProblemPage({ params }: Props) {
           .eq('validation_status', 'valid')
           .gte('submitted_at', vnDayStart().toISOString())
       : Promise.resolve({ count: 0 }),
-    getPracticeSummaries(undefined, user?.id),
+    courseOnly ? getCourseOnlySummaries(user?.id, problem.course_id) : getPracticeSummaries(undefined, user?.id),
     getPracticeExpectedHeaders(id),
   ]);
   const boardRaw = publicBoard.rows;
@@ -130,7 +136,15 @@ export default async function PracticeProblemPage({ params }: Props) {
             <Link href="/practice" className="band-link">
               Practice
             </Link>{' '}
-            <span className="opacity-60">/</span> {d.label}
+            <span className="opacity-60">/</span>{' '}
+            {course ? (
+              <Link href={`/education/${course.slug}${problem.session_number ? `/session/${problem.session_number}` : ''}`} className="band-link">
+                {course.title}
+                {problem.session_number ? ` · Session ${problem.session_number}` : ''}
+              </Link>
+            ) : (
+              d.label
+            )}
           </nav>
           <div className="flex flex-col gap-9 lg:flex-row lg:items-center lg:gap-16">
             <div className="min-w-0 flex-1">
@@ -141,6 +155,7 @@ export default async function PracticeProblemPage({ params }: Props) {
                     {t}
                   </span>
                 ))}
+                {courseOnly && <span className="rounded-md bg-white/10 px-2.5 py-0.5 text-[13px] font-semibold text-white">Course only</span>}
                 {problem.difficulty && <span className="rounded-md bg-teal/15 px-2.5 py-0.5 text-[13px] font-semibold capitalize text-teal-soft">{problem.difficulty}</span>}
               </div>
               <h1 className="text-balance text-[2.125rem] font-bold leading-[1.08] tracking-[-0.03em] sm:text-[2.625rem] lg:text-[3rem]">{problem.title}</h1>

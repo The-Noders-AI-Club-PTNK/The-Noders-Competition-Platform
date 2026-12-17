@@ -1,6 +1,7 @@
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getCourseBySlug, getCurrentCourseViewer } from '@/lib/data/courses';
+import { getCourseHomework } from '@/lib/data/practice';
 import { SessionPlayer } from '@/components/education/SessionPlayer';
 import { RestrictedSessionView } from '@/components/education/RestrictedSessionView';
 import { plainText } from '@/lib/ui/text';
@@ -58,5 +59,6 @@ export default async function SessionDetailPage({
     );
   }
 
-  return <SessionPlayer course={course} session={session} />;
+  const homework = (await getCourseHomework(course.id, viewer.userId)).filter((h) => h.sessionNumber === session.session_number);
+  return <SessionPlayer course={course} session={session} homework={homework} />;
 }

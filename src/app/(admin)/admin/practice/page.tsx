@@ -18,7 +18,7 @@ export default async function AdminPracticePage() {
   const [{ data: problems }, { data: counts }, { data: keys }] = (await Promise.all([
     supabase
       .from('practice_problems')
-      .select('id, title, description, scoring_metric, difficulty, created_at, practice_problem_tags(practice_tags(id, name, slug))')
+      .select('id, title, description, scoring_metric, difficulty, created_at, course_id, session_number, visibility, courses(short_title), practice_problem_tags(practice_tags(id, name, slug))')
       .is('deleted_at', null)
       .order('created_at', { ascending: false }),
     supabase.from('practice_problem_submission_counts').select('problem_id, participant_count, valid_submission_count'),
@@ -79,6 +79,13 @@ export default async function AdminPracticePage() {
                       <span className={cn('font-semibold', d.text)}>{d.label}</span>
                       <span className="text-text-muted">{metricShortName(p.scoring_metric)}</span>
                       {lvl && <span className={lvl.color}>{lvl.label}</span>}
+                      {p.courses && (
+                        <span className="text-text-tertiary">
+                          {p.courses.short_title}
+                          {p.session_number ? ` · Session ${p.session_number}` : ''}
+                        </span>
+                      )}
+                      {p.visibility === 'course' && <span className="font-semibold text-blue">Course only</span>}
                       {!hasKey(p.id) && <span className="text-amber">No answer key</span>}
                     </div>
                     <Link href={`/admin/practice/${p.id}/edit`} className="block truncate text-lg font-bold text-text-primary hover:underline">

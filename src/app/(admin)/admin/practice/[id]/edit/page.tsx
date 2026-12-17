@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { PageBand } from '@/components/ui/PageBand';
-import PracticeEditor, { type PracticeDraft } from '@/components/admin/PracticeEditor';
+import PracticeEditor, { type CourseOption, type PracticeDraft } from '@/components/admin/PracticeEditor';
 import DeletePracticeProblemButton from '../../DeletePracticeProblemButton';
 import { updatePracticeProblem } from './actions';
 
@@ -16,17 +16,18 @@ export default async function EditPracticeProblemPage({ params }: { params: { id
   const { id } = params;
   const supabase = await createClient();
 
-  const [{ data: problem }, { data: problemTags }, { data: allTags }, { data: key }] = (await Promise.all([
+  const [{ data: problem }, { data: problemTags }, { data: allTags }, { data: key }, { data: courses }] = (await Promise.all([
     supabase
       .from('practice_problems')
-      .select('id, title, description, problem_statement, scoring_metric, difficulty, dataset_url, sample_submission_url, daily_submission_limit, total_submission_limit, max_file_size_mb')
+      .select('id, title, description, problem_statement, scoring_metric, difficulty, dataset_url, sample_submission_url, daily_submission_limit, total_submission_limit, max_file_size_mb, course_id, session_number, visibility')
       .eq('id', id)
       .is('deleted_at', null)
       .maybeSingle(),
     supabase.from('practice_problem_tags').select('tag_id').eq('problem_id', id),
     supabase.from('practice_tags').select('id, name, slug').order('name'),
     supabase.from('practice_test_datasets').select('file_name').eq('problem_id', id).maybeSingle(),
-  ])) as [{ data: (PracticeDraft & { id: string }) | null }, { data: { tag_id: string }[] | null }, { data: { id: string; name: string; slug: string }[] | null }, { data: { file_name: string } | null }];
+    supabase.from('courses').select('id, short_title, course_sessions(session_number, title)').is('deleted_at', null).order('created_at', { ascending: false }),
+  ])) as [{ data: (PracticeDraft & { id: string }) | null }, { data: { tag_id: string }[] | null }, { data: { id: string; name: string; slug: string }[] | null }, { data: { file_name: string } | null }, { data: CourseOption[] | null }];
 
   if (!problem) notFound();
 
@@ -38,6 +39,7 @@ export default async function EditPracticeProblemPage({ params }: { params: { id
           mode="edit"
           initial={problem}
           tags={allTags ?? []}
+          courses={courses ?? []}
           initialTagIds={(problemTags ?? []).map((t) => t.tag_id)}
           currentKey={key?.file_name ?? null}
           save={updatePracticeProblem.bind(null, problem.id)}
