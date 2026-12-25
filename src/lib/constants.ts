@@ -9,8 +9,8 @@ export const PRODUCTION_DOMAINS = {
   mainSite: 'https://www.thenodersptnk.com/',
   mainSiteHost: 'www.thenodersptnk.com',
   mainSiteLabel: 'thenodersptnk.com',
-  competitionPlatform: 'https://the-noders-competition-platform.vercel.app/',
-  competitionPlatformHost: 'the-noders-competition-platform.vercel.app',
+  competitionPlatform: 'https://the-noders-platform.vercel.app/',
+  competitionPlatformHost: 'the-noders-platform.vercel.app',
 } as const;
 
 export const CONTACT_INFO = {
@@ -148,9 +148,9 @@ export function metricArrow(metric: string): string {
 
 // Practice problem difficulties
 export const PRACTICE_DIFFICULTIES = {
-  BEGINNER:     'beginner',
+  BEGINNER: 'beginner',
   INTERMEDIATE: 'intermediate',
-  ADVANCED:     'advanced',
+  ADVANCED: 'advanced',
 } as const;
 
 export const PRACTICE_DIFFICULTY_INFO = {
